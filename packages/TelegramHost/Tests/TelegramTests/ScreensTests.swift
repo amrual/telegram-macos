@@ -169,6 +169,12 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(page.isSuperset(of: ["Emoji", "Sticker", "Background"]), "\(page)")
     }
 
+    func testTheMenuIconsOfAPageAreNoPlaceholders() throws {
+        let result = try run(["--sample", folder.path, "--open", "avatar.constructor", "--day", "--wait", "10", "--verbose"])
+        XCTAssertTrue(texts(result.elements).contains("Monogram"), result.log)
+        XCTAssertFalse(result.log.contains("missing media: lottie:"), result.log)
+    }
+
     func testAChangedSwitchIsKeptForTheNextStart() throws {
         XCTAssertEqual(try isOn("video", shown("--open", "settings.litemode")), true)
         XCTAssertEqual(try isOn("video", shown("--open", "settings.litemode", "--tap", "video", "--wait", "1")), false)

@@ -68,7 +68,9 @@ public final class TelegramStart {
         shared = try StartAccounts.open(in: folder, usesTestServers: usesTestServers, links: links, openLinks: openLinks, warn: warn)
         StartTheme.install { [shared] in shared.baseSettings.liteMode }
         LottieRemoteHooks.install(log: warn)
-        LoomScreenController.defaultLayers = .init(claims: LocalAnimationLayers.claims, make: { element, _ in LocalAnimationLayers.make(element) })
+        LoomScreenController.defaultLayers = .init(claims: LocalAnimationLayers.claims, make: { [shared] element, _ in
+            LocalAnimationLayers.make(element, menuIcons: StartTheme.menuIcons, playsOnHover: { !shared.isLite(.menu_animations) })
+        })
         window = PortableWindow(size: size)
         navigation = LoomNavigationHost(LoomScreenHost(frame: .zero), window)
         navigation.defaultEmpty.barTitle = ""
