@@ -55,9 +55,15 @@ def api(out=print):
     return tl_api.Api(tl_api.read_token(TOKEN), out=out)
 
 
+def pulled(file):
+    if not os.path.exists(file):
+        raise SystemExit('missing {}: run tl pull first'.format(file))
+    return file
+
+
 def languages():
-    ios = {l['code']: l for l in read_json(path('pull', 'langs-ios.json'))}
-    mac = {l['code']: l for l in read_json(path('pull', 'langs-macos.json'))}
+    ios = {l['code']: l for l in read_json(pulled(path('pull', 'langs-ios.json')))}
+    mac = {l['code']: l for l in read_json(pulled(path('pull', 'langs-macos.json')))}
     merged = {}
     for code, info in ios.items():
         if code == 'en':
@@ -128,8 +134,8 @@ def read_text(file):
 
 
 def english():
-    en_mac, budgets = tl_plan.load_pack(export_path('en', 'macos'), MAC_SUFFIX)
-    en_ios, _ = tl_plan.load_pack(export_path('en', 'ios'), IOS_SUFFIX)
+    en_mac, budgets = tl_plan.load_pack(pulled(export_path('en', 'macos')), MAC_SUFFIX)
+    en_ios, _ = tl_plan.load_pack(pulled(export_path('en', 'ios')), IOS_SUFFIX)
     return en_mac, en_ios, budgets
 
 

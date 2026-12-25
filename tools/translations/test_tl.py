@@ -110,6 +110,12 @@ class TranslationJobTests(unittest.TestCase):
         job = {'lang': 'ru', 'language': 'Russian', 'pluralForms': ['other'], 'items': items}
         self.assertNotIn('"hash"', tl_worker.job_prompt(job, items))
 
+    def test_commands_before_pull_say_to_pull_first(self):
+        tl.WORK = str(self.root / 'empty')
+        for command in ('plan', 'jobs', 'farm', 'merge', 'status'):
+            with self.subTest(command=command), self.assertRaisesRegex(SystemExit, 'run tl pull first'):
+                tl.main([command])
+
 
 if __name__ == '__main__':
     unittest.main()
