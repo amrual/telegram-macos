@@ -1,3 +1,4 @@
+import io
 import os
 import subprocess
 import sys
@@ -55,12 +56,17 @@ class Requirements(unittest.TestCase):
         old = self.check(programs=lambda name: None if name == "clang-18" else name, release={"ID": "debian", "VERSION_ID": "12"})
         self.assertIn("apt.llvm.org", old)
 
-    def test_old_swift_and_missing_submodules(self):
+    def test_missing_submodules_are_named_with_the_command(self):
         (self.root / "submodules/tlottie/Cargo.toml").unlink()
         with mock.patch.dict(VERSIONS, {"swift": "Swift version 6.0.3"}):
             message = self.check()
-        self.assertIn("swift is 6.0, 6.2 or newer is needed", message)
         self.assertIn("url.https://github.com/.insteadOf=git@github.com: submodule update --init -- submodules/tlottie", message)
+
+    def test_an_older_version_is_a_note_and_not_a_stop(self):
+        with mock.patch.dict(VERSIONS, {"swift": "Swift version 6.0.3", "cargo": "cargo 1.75.0"}), mock.patch.object(requirements.sys, "stderr", io.StringIO()) as notes:
+            self.assertEqual(self.check(), "")
+        self.assertIn("swift is 6.0", notes.getvalue())
+        self.assertIn("cargo is 1.75", notes.getvalue())
 
     def test_interrupted_build_is_named(self):
         for arch in ("x64", "arm64"):

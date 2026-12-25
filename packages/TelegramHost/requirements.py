@@ -63,16 +63,16 @@ def answer(*command):
     return done.stdout if done.returncode == 0 else None
 
 
-def version_problem(tool, pattern, least, install):
+def check_version(tool, pattern, least, install, problems, hints):
     wanted = ".".join(map(str, least))
     if shutil.which(tool) is None:
-        return f"{tool} is not on PATH: install {wanted} or newer {install}"
+        problems.append(f"{tool} is not on PATH: install {wanted} or newer {install}")
+        return
     found = re.search(pattern, answer(tool, "--version") or "")
     if not found:
-        return f"`{tool} --version` fails: install {wanted} or newer {install}"
-    if tuple(map(int, found.groups())) < least:
-        return f"{tool} is {'.'.join(found.groups())}, {wanted} or newer is needed: install it {install}"
-    return None
+        problems.append(f"`{tool} --version` fails: install {wanted} or newer {install}")
+    elif tuple(map(int, found.groups())) < least:
+        hints.append(f"{tool} is {'.'.join(found.groups())}, the build is made for {wanted} or newer: {install}")
 
 
 def distribution():
@@ -138,16 +138,14 @@ def interrupted_builds(folders):
 
 
 def check(root, system, engine, unbuilt_calls, unbuilt_ffmpeg):
-    problems = []
+    problems, hints = [], []
     engine_staged = bool(engine) and (engine / "Package.swift").is_file() and (engine / "native/Cargo.toml").is_file()
     if not engine_staged and sys.version_info < PYTHON:
-        problems.append(f"Python is {platform.python_version()}, {'.'.join(map(str, PYTHON))} or newer is needed by tools/engine/stage.py")
+        hints.append(f"Python is {platform.python_version()}, tools/engine/stage.py is made for {'.'.join(map(str, PYTHON))} or newer")
     if shutil.which("git") is None:
         problems.append("git is not on PATH: install Git")
-    problems += filter(None, [
-        version_problem("swift", r"Swift version (\d+)\.(\d+)", SWIFT, "from https://swift.org/install"),
-        version_problem("cargo", r"cargo (\d+)\.(\d+)", RUST, "from https://rustup.rs"),
-    ])
+    check_version("swift", r"Swift version (\d+)\.(\d+)", SWIFT, "from https://swift.org/install", problems, hints)
+    check_version("cargo", r"cargo (\d+)\.(\d+)", RUST, "from https://rustup.rs", problems, hints)
     if system == "Linux":
         tools = dict.fromkeys([*APP_TOOLS, *(FFMPEG_TOOLS if unbuilt_ffmpeg else ()), *(CALL_TOOLS if unbuilt_calls else ())])
         libraries = APP_LIBRARIES | (FFMPEG_LIBRARIES if unbuilt_ffmpeg else {}) | (CALL_LIBRARIES if unbuilt_calls else {})
@@ -161,5 +159,7 @@ def check(root, system, engine, unbuilt_calls, unbuilt_ffmpeg):
     problems += interrupted_builds([*unbuilt_calls, *unbuilt_ffmpeg])
     if not engine_staged:
         problems.append("the engine is not staged: python3 -B tools/engine/stage.py <folder>, then pass --engine <folder>")
+    for hint in hints:
+        print(f"Note: {hint}", file=sys.stderr)
     if problems:
         sys.exit("Telegram can't be built here yet:\n" + "\n".join(f"- {problem}" for problem in problems))
