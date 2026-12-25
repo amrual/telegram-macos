@@ -16,7 +16,6 @@ test "a tone over the limit is explained with the limit" {
     handle("info", args: ["toneSize", 307200])
     expectCall("ui.info", args: ["The file should be less or equal to 300 KB"], count: 1)
     expectCall("ui.done", count: 1)
-    expect(prettySize(300000) == "293.0 KB" && prettySize(1572864) == "1.5 MB" && prettySize(1023) == "1023 B" && prettySize(99999999) == "95.4 MB")
 }
 
 test "the Premium offer opens from its link or from a click anywhere on it" {

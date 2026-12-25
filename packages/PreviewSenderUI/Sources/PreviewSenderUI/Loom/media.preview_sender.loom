@@ -15,12 +15,12 @@ requires account
 
 import messages
 import app
-import format
 import account
 import settings
 import ui
 import "./media.preview_presentation.rules.loom"
 import "./media.preview_toolbar.loom"
+import sizes from "telegram:sizes"
 
 state limits = nil from account.limits()
 state largePhotos = false from settings.get("media.send_large_photos")
@@ -531,7 +531,7 @@ component AttachmentRow(row, source) {
             ZStack(alignment: .leading) {
                 if thumb {
                     MediaPreviewFile(m: ["thumbSource": "previewSender.thumb:" + row.key, "name": facts.fileName, "w": contentWidth],
-                        fileSubtitle: format.bytes(facts.documentBytes), musicTitle: "", audioSubtitle: "")
+                        fileSubtitle: sizes.text(facts.documentBytes), musicTitle: "", audioSubtitle: "")
                 } else {
                     Media(source).frame(width: contentWidth, height: height).accessibility(attachmentLabel(facts), role: "image")
                 }

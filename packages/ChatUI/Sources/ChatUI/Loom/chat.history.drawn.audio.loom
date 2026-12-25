@@ -6,6 +6,7 @@ import "./chat.history.drawn.interaction.loom"
 import "./chat.history.drawn.chrome.loom"
 import "./chat.history.drawn.markup.loom"
 import "./chat.history.drawn.hosttext.loom"
+import sizes from "telegram:sizes"
 
 func audioTransferring(state) = state == "fetching" || state == "paused"
 
@@ -45,7 +46,7 @@ func audioMusicPresentation(v) {
 func audioFileTransferText(f, size) {
     let progress = f.progress ?? 0
     return f.unsent && !f.failed ? l10n("Messages.File.State.FetchingOut_2", str(floor(audioSingle(progress * 100))) + "%")
-        : audioByteSize(floor(audioSingle(audioSingle(size) * progress)), true) + " / " + audioByteSize(size, false)
+        : sizes.precise(floor(audioSingle(audioSingle(size) * progress))) + " / " + sizes.text(size)
 }
 
 func audioFileArchiveText(f, archive) =

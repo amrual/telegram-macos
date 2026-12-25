@@ -1,4 +1,5 @@
 import format
+import sizes from "telegram:sizes"
 
 func trackTitle(track) {
     let title = trim(track.title ?? "")
@@ -22,16 +23,9 @@ func durationText(seconds) {
     return seconds <= -1 ? "-" + label : label
 }
 
-func sizeText(value, unit) {
-    let units = ["B", "KB", "MB", "GB", "TB"]
-    return value >= 1024 && unit < count(units) - 1
-        ? sizeText(value / 1024, unit + 1)
-        : fixed(value, value % 1 == 0 ? 0 : 1) + " " + units[unit]
-}
-
 func trackSubtitle(track) {
     let performer = trim(track.performer ?? "")
     return performer != ""
         ? (track.duration == nil ? performer : durationText(track.duration) + " • " + performer)
-        : (track.size == nil ? nil : sizeText(track.size, 0))
+        : (track.size == nil ? nil : sizes.text(track.size))
 }
