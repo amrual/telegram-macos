@@ -185,7 +185,15 @@ def copy_generated(base, cache):
         copy(source, base / target)
 
 
+def check_sources():
+    if not (IOS / "submodules/TelegramCore/Sources").is_dir():
+        sys.exit("submodules/telegram-ios is not checked out: git submodule update --init -- submodules/telegram-ios, or see tools/engine/README.md for a public checkout")
+    if not (IOS / "third-party/mtproto-engine/Cargo.toml").is_file():
+        sys.exit("the MTProto engine is not checked out: git -C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine")
+
+
 def build_engine(base, cache):
+    check_sources()
     for name in (".cargo", "Tests", "native"):
         copy(HERE / name, base / name)
     for name, source in SWIFT_SOURCES.items():

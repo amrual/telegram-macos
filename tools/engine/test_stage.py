@@ -403,6 +403,15 @@ class SchemeTests(FolderTests):
 
 
 class ToolTests(FolderTests):
+    def test_missing_checkout_is_named_with_its_command(self):
+        for present, wanted in (((), "submodule update --init -- submodules/telegram-ios"), (("submodules/TelegramCore/Sources/a.swift",), "-C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine")):
+            for name in present:
+                self.put(f"ios/{name}")
+            with self.subTest(wanted), patch.object(stage, "IOS", self.root / "ios"), self.assertRaises(SystemExit) as refused:
+                stage.build_engine(self.root / "base", self.root / "cache")
+            self.assertIn(wanted, str(refused.exception))
+            self.assertFalse((self.root / "base").exists())
+
     def test_missing_tool_is_named_before_any_work(self):
         with patch.object(sys, "argv", ["stage.py", str(self.root / "out")]), patch("shutil.which", side_effect=lambda name: name if name == "git" else None), self.assertRaises(SystemExit) as refused:
             stage.main()
