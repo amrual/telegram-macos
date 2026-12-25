@@ -109,6 +109,37 @@ class LinuxLibraryTests(unittest.TestCase):
             self.assertEqual(str(stopped.exception), "App needs libmissing.so.1")
 
 
+class LinuxLibraryLicenseTests(unittest.TestCase):
+    def test_bundled_system_libraries_carry_their_licenses(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            documents, common, output = root / "doc", root / "common", root / "package"
+            (documents / "libexample1").mkdir(parents=True)
+            common.mkdir()
+            output.mkdir()
+            (documents / "libexample1/copyright").write_text("See /usr/share/common-licenses/LGPL-2.1.")
+            (common / "LGPL-2.1").write_text("the licence")
+
+            def answer(*command, **options):
+                if command[0] == "ldd":
+                    found = "\tlibexample.so.1 => /usr/lib/libexample.so.1 (0x1)\n\tlibown.so => /opt/libown.so (0x2)\n"
+                elif command[2] == "*/libexample.so.1":
+                    found = "libexample1:amd64: /usr/lib/libexample.so.1\n"
+                else:
+                    raise subprocess.CalledProcessError(1, command)
+                return MagicMock(stdout=found)
+
+            collect = package.library_licenses
+
+            def licenses(paths, folder):
+                collect(paths, folder, documents, common)
+
+            with patch.object(package, "run", side_effect=answer), patch.object(package, "library_licenses", licenses), patch("shutil.which", return_value="dpkg-query"), patch("shutil.copy2", side_effect=lambda source, target: Path(target).write_text(Path(source).read_text()) if Path(source).is_file() else None):
+                package.collect_libraries(output, ["App"], [])
+            self.assertEqual((output / "lib-licenses/libexample1.txt").read_text(), "See /usr/share/common-licenses/LGPL-2.1.")
+            self.assertEqual((output / "lib-licenses/LGPL-2.1.txt").read_text(), "the licence")
+
+
 class OldestSystemTests(unittest.TestCase):
     OLDEST = {"GLIBC": "2.35", "GLIBCXX": "3.4.30"}
 

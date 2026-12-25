@@ -234,6 +234,27 @@ def load(script):
     return module
 
 
+def library_licenses(paths, output, documents=Path("/usr/share/doc"), common=Path("/usr/share/common-licenses")):
+    if not shutil.which("dpkg-query"):
+        print("dpkg-query is missing: add the licences of the libraries in lib by hand")
+        return
+    for path in paths:
+        try:
+            owners = run("dpkg-query", "-S", f"*/{Path(path).resolve().name}", capture_output=True, text=True).stdout
+        except subprocess.CalledProcessError:
+            continue
+        for line in owners.splitlines():
+            owner = line.partition(":")[0]
+            copyright = documents / owner / "copyright"
+            if not copyright.is_file():
+                continue
+            output.mkdir(exist_ok=True)
+            shutil.copy2(copyright, output / f"{owner}.txt")
+            for name in re.findall(r"common-licenses/([\w.+-]*[\w+])", copyright.read_text("utf-8", "replace")):
+                if (common / name).is_file():
+                    shutil.copy2(common / name, output / f"{name}.txt")
+
+
 def collect_libraries(output, programs, own):
     libraries = output / "lib"
     (libraries / "sound").mkdir(parents=True)
@@ -245,11 +266,15 @@ def collect_libraries(output, programs, own):
                 sys.exit(f"{program} needs {name}")
             if path.startswith("/"):
                 found[name] = re.sub(r"\s+\(0x[0-9a-fA-F]+\)$", "", path)
+    system = []
     for name, path in found.items():
         if name.startswith("libasound."):
             shutil.copy2(path, libraries / "sound" / name)
+            system.append(path)
         elif name not in own and not name.startswith(SYSTEM_LIBRARIES):
             shutil.copy2(path, libraries / name)
+            system.append(path)
+    library_licenses(system, output / "lib-licenses")
     launcher = output / "Telegram"
     launcher.write_text(LAUNCHER.replace("@PROGRAM@", programs[0]))
     launcher.chmod(0o755)
