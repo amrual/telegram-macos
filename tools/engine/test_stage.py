@@ -340,6 +340,23 @@ class EngineTests(FolderTests):
         self.stage(arguments=("--save",), recorded=recorded)
         self.assertEqual((self.root / "engine.patch").read_bytes(), recorded)
 
+    def test_saving_after_a_stopped_run_is_refused(self):
+        self.stage(*self.NAMES)
+        mirror = files.mirror
+
+        def stopped(source, target, kept=()):
+            if Path(target).name == "Sources":
+                raise KeyboardInterrupt
+            mirror(source, target, kept)
+
+        with patch.object(files, "mirror", stopped), self.assertRaises(KeyboardInterrupt):
+            self.stage(*self.NAMES, "Sources/TelegramCore/new.swift")
+        with self.assertRaisesRegex(SystemExit, "stopped before its end"):
+            self.stage(arguments=("--save",))
+        self.assertEqual((self.root / "engine.patch").read_bytes(), b"")
+        self.stage(*self.NAMES)
+        self.assertEqual(self.stage(arguments=("--save",)), "0 files in engine.patch")
+
     def test_manifest_has_every_engine_module_the_packages_take(self):
         shims = {shim.name for shim in (stage.HERE / "Shims").iterdir() if shim.is_dir()}
         modules = shims | {suite.name for suite in (stage.HERE / "Tests").iterdir() if suite.is_dir()} | set(stage.SWIFT_SOURCES) | {Path(name).parts[1] for name in stage.FILES} | {Path(name).name for name in stage.TREES if name.startswith("Sources/")} | {"FlatSerialization", "LeanSyncCoreC", "TelegramApi"}
