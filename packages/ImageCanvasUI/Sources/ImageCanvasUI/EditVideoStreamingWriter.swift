@@ -431,6 +431,13 @@ final class EditVideoStreamingWriter {
     }
 
     func cancelWriting() {
+        defer {
+            self.muxQueue.async {
+                guard self.status != .completed else { return }
+                self.file = nil
+                try? FileManager.default.removeItem(atPath: self.outputPath)
+            }
+        }
         self.lock.lock()
         if self.statusValue == .completed || self.statusValue == .failed {
             self.lock.unlock()
