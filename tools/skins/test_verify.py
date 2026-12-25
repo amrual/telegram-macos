@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import platform
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,20 @@ class ToolOutputTests(unittest.TestCase):
         script = f"import sys; sys.stdout.buffer.write({message.encode()!r})"
         with patch("subprocess._text_encoding", lambda: "cp1252"):
             self.assertEqual(verify.run([sys.executable, "-c", script]), (0, message))
+
+    def test_problems_a_pipe_cannot_encode_are_escaped(self):
+        tool = 'import sys; sys.stdout.buffer.write("no \\u2192 shot".encode())'
+        child = f"""import runpy, sys
+scope = runpy.run_path({str(Path(__file__).with_name("verify"))!r})["main"].__globals__
+scope["matrix"] = lambda: ({{}}, {{}})
+scope["use_desktop_runner"] = lambda: False
+scope["verify_all"] = lambda *_: {{"builtin": [scope["run"]([sys.executable, "-c", {tool!r}])[1]]}}
+sys.argv = ["verify", "builtin"]
+scope["main"]()
+"""
+        environment = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0", LOOM_BIN=sys.executable)
+        result = subprocess.run([sys.executable, "-B", "-c", child], env=environment, capture_output=True)
+        self.assertEqual(result.stdout.splitlines(), [b"no \\u2192 shot", b"builtin: FAILED"], result.stderr)
 
 
 class MatrixTests(unittest.TestCase):

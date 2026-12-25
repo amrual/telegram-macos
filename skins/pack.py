@@ -438,6 +438,7 @@ def watch(folder, output):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path, nargs="?")
     modes = parser.add_mutually_exclusive_group()

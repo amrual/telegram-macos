@@ -673,6 +673,7 @@ def verify(skin, update, out, screens, jobs=4):
 
 
 def main():
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(usage=USAGE)
     parser.add_argument("skins", nargs="*")
     parser.add_argument("--update", action="store_true")
