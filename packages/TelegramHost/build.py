@@ -20,6 +20,7 @@ FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/package-app"))
 from package import ARCHITECTURES, app_information
+import requirements
 HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "LiveCaptions": ["LiveCaptionsService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "ModelPreviewUI": ["ModelPreviewService"], "TelegramXPC": ["LottieRenderService"]}
 NEWER_VISUAL_STUDIO = ["-Xcxx", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"]
 
@@ -36,13 +37,22 @@ def bash(script, *arguments):
     run(program, ROOT / "core-xprojects" / script, *arguments)
 
 
+def call_library(system):
+    machine = platform.machine().lower()
+    return CALL_ENGINE / ARCHITECTURES.get(machine, machine) / "lib" / ("call_engine.dll" if system == "Windows" else "libcall_engine.so")
+
+
+def ffmpeg_is_missing():
+    return "MediaDecodeXPC" in helper_packages() and not any(FFMPEG.glob("*/include/libavformat/avformat.h"))
+
+
 def call_engine(system, jobs):
     windows = system == "Windows"
     machine = platform.machine().lower()
     arch = ARCHITECTURES.get(machine, machine)
     if arch not in ("x64", "arm64"):
         sys.exit(f"Unsupported call engine architecture: {machine}")
-    library = CALL_ENGINE / arch / "lib" / ("call_engine.dll" if windows else "libcall_engine.so")
+    library = call_library(system)
     if not library.is_file():
         run(sys.executable, "-B", CALLS.with_name("calls_windows.py") if windows else CALLS, CALL_ENGINE, "--jobs", jobs, "--arch", arch)
     if not library.is_file():
@@ -80,7 +90,7 @@ def build_helpers(output, jobs):
         bash("loom-media/build.sh")
         run("sh", ROOT / "core-xprojects/tlottie/build.sh")
     bash("tinyasr/build.sh")
-    if "MediaDecodeXPC" in packages and not any(FFMPEG.glob("*/include/libavformat/avformat.h")):
+    if ffmpeg_is_missing():
         run(sys.executable, "-B", *([FFMPEG.with_name("ffmpeg_windows.py"), FFMPEG / "x64"] if windows else [CALLS, FFMPEG, "--ffmpeg"]), "--jobs", jobs)
     for package in packages:
         for name in HELPERS[package]:
@@ -100,8 +110,9 @@ def main():
     system = platform.system()
     if system not in ("Linux", "Windows", "Darwin"):
         sys.exit("The window of this app is ready on Linux, Windows and macOS only")
-    if not options.engine or not (options.engine / "Package.swift").is_file():
-        sys.exit("Stage the engine first: python3 -B tools/engine/stage.py <folder>, then pass --engine <folder>")
+    unbuilt_calls = [CALL_ENGINE] if system != "Darwin" and not call_library(system).is_file() else []
+    unbuilt_ffmpeg = [FFMPEG] if system != "Darwin" and ffmpeg_is_missing() else []
+    requirements.check(ROOT, system, options.engine, unbuilt_calls, unbuilt_ffmpeg)
     engine = options.engine.resolve()
     if system == "Darwin":
         os.environ |= {"MACOSX_DEPLOYMENT_TARGET": mac.DEPLOYMENT, "LOOM_PORTABLE": "1", "CARGO_PROFILE_RELEASE_STRIP": "false"}
