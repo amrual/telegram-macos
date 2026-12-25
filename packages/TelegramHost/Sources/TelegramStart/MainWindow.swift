@@ -23,10 +23,10 @@ final class MainWindow {
         let appearance = WindowAppearance(split: columns.split, pages: pages)
         (self.appearance, self.pages, self.shell, self.panes, ordinaryEmpty, self.empty) = (appearance, pages, shell, panes, empty, empty)
         columns.emptyPage = { [weak self] in self?.empty ?? empty }
-        panes.bind(turnWallpaper: appearance.turnWallpaper)
+        panes.bind { [weak appearance] in appearance?.turnWallpaper() }
         panes.installKeys(in: window)
         var hooks = FeatureNavigationHooks.shared
-        hooks.isEmptyChatController = { $0 === empty }
+        hooks.isEmptyChatController = { [weak empty] in $0 === empty }
         FeatureNavigationHooks.install(hooks)
         window.rootController = pages
         context.sharedContext.lock.installShortcut(in: context, for: self)

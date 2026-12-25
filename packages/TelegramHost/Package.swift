@@ -133,6 +133,7 @@ let package = Package(
             .product(name: "TelegramMedia", package: "TelegramMedia"),
             .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
+            .product(name: "ThemeTestSupport", package: "TelegramTheme"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
         ] + platform + securityKeys, exclude: linuxTests),
     ]

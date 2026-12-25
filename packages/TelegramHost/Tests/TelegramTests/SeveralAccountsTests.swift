@@ -5,11 +5,13 @@ import LoomCore
 import LoomSignalBridge
 import LoomUI
 import NetworkPrimitives
+import PlatformServices
 import Postbox
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
 import TelegramMedia
+import ThemeTestSupport
 @testable import TelegramStart
 import XCTest
 
@@ -149,8 +151,10 @@ final class SeveralAccountsTests: XCTestCase {
         shared.switchToAccount(id: try XCTUnwrap(shared.openAccounts.state?.accounts.first { $0.1.peerId == self.person(id) }?.0), action: nil)
         let account = try XCTUnwrap(value(shared.activeAccounts) { $0.primary?.peerId == self.person(id) }?.primary)
         let context = StartContext(account, shared: shared, window: window, environment: environment)
+        let main = MainWindow(context, window: window, first: nil)
         _ = context.loomAppData
         try leaving()
+        main.close()
         context.cleanup()
         return { [weak context] in context }
     }
@@ -159,8 +163,19 @@ final class SeveralAccountsTests: XCTestCase {
         try signIn(1)
         shared.beginNewAuth(testingEnvironment: false)
         try signIn(2)
+        let usual = Platform.current, usualScale = System.backingScale, pictures = LoomPictureBackends.current, missing = LoomScreenConfiguration.missingLibrary
+        Platform.install(Platform.headless())
+        System.updateScaleFactor(2)
+        LoomPictureBackends.current = BlankInkBackend()
+        LoomScreenConfiguration.missingLibrary = { _ in }
+        defer {
+            Platform.install(usual)
+            System.updateScaleFactor(usualScale)
+            LoomPictureBackends.current = pictures
+            LoomScreenConfiguration.missingLibrary = missing
+        }
         let environment = LoomUIEnvironment { [libraries] in libraries!.context() }
-        let left = try (0 ..< 5).map { try showAndLeave(Int64($0 % 2 + 1), environment) }
+        let left = try (0 ..< 6).map { try showAndLeave(Int64($0 % 2 + 1), environment) }.dropLast()
         XCTAssertTrue(isReleased { left.map { $0() } }, "\(left.filter { $0() != nil }.count) of 5 account contexts are still there")
 
         weak var loggedOut: Account?
