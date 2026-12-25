@@ -393,6 +393,30 @@ class LinuxPackageTests(unittest.TestCase):
                 package.main()
         self.assertFalse(output.exists())
 
+    def test_a_failed_run_leaves_nothing_behind_and_can_be_repeated(self):
+        output, symbols, archive = self.root / "new", self.root / "new-symbols", self.root / "new.tar.gz"
+        steps = ("app_information", "check_paths", "collect_libraries", "relocate", "check_package", "check_assembler")
+
+        def cut_short(*_):
+            archive.write_bytes(b"half")
+            raise OSError("no space left")
+
+        with patch.object(package, "SYSTEM", "Linux"), patch.object(package, "App") as app, patch.multiple(package, **{name: MagicMock() for name in steps}), \
+                patch.object(sys, "argv", ["package.py", str(output)]), patch("shutil.which"), patch("shutil.make_archive", side_effect=cut_short):
+            package.app_information.return_value = {}
+            app.return_value.script, app.return_value.resources, app.return_value.programs = None, None, []
+            app.return_value.build.return_value = (self.root, None)
+            app.return_value.collect.side_effect = lambda *_: symbols.mkdir()
+            for _ in range(2):
+                with self.assertRaisesRegex(OSError, "no space left"):
+                    package.main()
+                self.assertEqual([path for path in (output, symbols, archive) if path.exists()], [])
+            output.mkdir()
+            (output / "mine").write_bytes(b"x")
+            with self.assertRaisesRegex(SystemExit, "new is already there"):
+                package.main()
+        self.assertTrue((output / "mine").is_file())
+
     def test_a_data_pattern_that_finds_nothing_is_named(self):
         with self.assertRaisesRegex(SystemExit, "data/nothing in package.json names no file"):
             package.copy_data(self.root, "data/nothing", self.output)

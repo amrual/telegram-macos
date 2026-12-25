@@ -623,27 +623,39 @@ def main():
             check_rust(architecture, app.tree / folder, app.rust)
     os.environ.pop("CARGO_BUILD_TARGET", None)
     output = options.output.resolve()
-    if output.with_name(f"{output.name}-symbols").exists():
-        sys.exit(f"{output.name}-symbols is already beside the new folder: move it away, it belongs to an older package")
+    symbols = output.with_name(f"{output.name}-symbols")
+    if output.exists():
+        sys.exit(f"{output.name} is already there: move it away or name a new folder")
+    if symbols.exists():
+        sys.exit(f"{symbols.name} is already beside the new folder: move it away, it belongs to an older package")
     output.mkdir(parents=True)
-    app.collect(output, *app.build(options.configuration))
-    (output / "Info.plist").write_bytes(plistlib.dumps(information))
-    if SYSTEM == "Windows":
-        paths = [folder for folder in os.environ["PATH"].split(os.pathsep) if folder]
-        collect_runtime(output, architecture, [*swift_folders, *paths], visual_cpp_folders(architecture), system_folder())
-    if SYSTEM == "Linux":
-        programs = [packed(program) for program in app.programs]
-        collect_libraries(output, programs, app.libraries())
-        relocate(output, programs)
-        check_package(output, programs)
-        if options.oldest_system:
-            check_versions(output, app.oldest)
-    if app.resources:
-        run(output / launched(app.programs), "--compile", output / app.resources)
-    kind = {"Windows": "zip", "Linux": "gztar"}.get(SYSTEM)
-    package = Path(shutil.make_archive(str(output), kind, output.parent, output.name)) if kind else output
+    archive = None
+    try:
+        app.collect(output, *app.build(options.configuration))
+        (output / "Info.plist").write_bytes(plistlib.dumps(information))
+        if SYSTEM == "Windows":
+            paths = [folder for folder in os.environ["PATH"].split(os.pathsep) if folder]
+            collect_runtime(output, architecture, [*swift_folders, *paths], visual_cpp_folders(architecture), system_folder())
+        if SYSTEM == "Linux":
+            programs = [packed(program) for program in app.programs]
+            collect_libraries(output, programs, app.libraries())
+            relocate(output, programs)
+            check_package(output, programs)
+            if options.oldest_system:
+                check_versions(output, app.oldest)
+        if app.resources:
+            run(output / launched(app.programs), "--compile", output / app.resources)
+        kind, ending = {"Windows": ("zip", "zip"), "Linux": ("gztar", "tar.gz")}.get(SYSTEM, (None, None))
+        archive = Path(f"{output}.{ending}") if kind else None
+        package = Path(shutil.make_archive(str(output), kind, output.parent, output.name)) if kind else output
+    except BaseException:
+        if archive:
+            archive.unlink(missing_ok=True)
+        for folder in (output, symbols):
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
     print(package)
-    if (symbols := output.with_name(f"{output.name}-symbols")).is_dir():
+    if symbols.is_dir():
         print(f"keep {symbols}: crash reports of this package can only be read with it")
     if options.smoke:
         smoke(package, launched(app.programs), app.smoke)
