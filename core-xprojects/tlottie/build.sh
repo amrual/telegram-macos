@@ -29,6 +29,11 @@ if [ -n "$LIBRARY" ]; then
         echo "$ENGINE_TOOLCHAIN_FILE names another toolchain than $LINUX_TOOLCHAIN. Change LINUX_TOOLCHAIN in $0."
         exit 1
     fi
+    PATH="$PATH:$HOME/.cargo/bin"
+    if ! command -v rustup >/dev/null; then
+        echo "rustup was not found. tlottie is a Rust library; install it from https://rustup.rs"
+        exit 1
+    fi
     rustup toolchain install "$LINUX_TOOLCHAIN" --profile minimal --no-self-update
     RUSTUP_TOOLCHAIN="$LINUX_TOOLCHAIN" CARGO_TARGET_DIR="$BUILD_DIR/lib" "${CARGO:-cargo}" rustc \
         --manifest-path "$SOURCE_DIR/Cargo.toml" \

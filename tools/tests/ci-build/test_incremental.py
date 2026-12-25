@@ -576,6 +576,29 @@ cat "$2" "$3" > "$5"
         run(["sh", str(script)], env=dict(environment, LIBRARY_CONTENT="changed"))
         self.assertEqual(output.read_text(), "changedchanged")
 
+    def test_linux_finds_a_rustup_that_is_not_on_the_path(self):
+        script = self.root / "core-xprojects/tlottie/build.sh"
+        script.parent.mkdir(parents=True)
+        shutil.copy2(ROOT / "core-xprojects/tlottie/build.sh", script)
+        write(self.root / "submodules/tlottie/Cargo.toml", "fixture")
+        uname = write(self.root / "bin/uname", "#!/bin/sh\necho Linux\n")
+        cargo = write(self.root / "home/.cargo/bin/cargo", '''#!/bin/sh
+mkdir -p "$CARGO_TARGET_DIR/release"
+printf library > "$CARGO_TARGET_DIR/release/libtlottie.a"
+''')
+        rustup = write(self.root / "home/.cargo/bin/rustup", "#!/bin/sh\n")
+        for executable in [uname, cargo, rustup]:
+            executable.chmod(0o755)
+        for name in ["dirname", "mkdir", "cp"]:
+            (uname.parent / name).symlink_to(shutil.which(name))
+        environment = {"HOME": str(self.root / "home"), "PATH": str(uname.parent)}
+        run(["/bin/sh", str(script)], env=environment)
+        self.assertEqual((script.parent / "build/libtlottie.a").read_text(), "library")
+        rustup.unlink()
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            run(["/bin/sh", str(script)], env=environment)
+        self.assertIn("rustup was not found", failure.exception.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
