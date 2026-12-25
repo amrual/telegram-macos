@@ -450,6 +450,8 @@ def main():
         if paths:
             print("\n".join(paths))
         return 0
+    if missing := sorted({path for entry in entries for path in entry["submodules"] if not any((ROOT / path).glob("*"))}):
+        raise SystemExit(f"error: these suites need submodules that are not checked out\nRun: git submodule update --init -- {' '.join(missing)}")
     versions = [subprocess.run([*options.prefix, tool, "--version"], check=True, stdout=subprocess.PIPE, text=True).stdout.splitlines()[0] for tool in ("swift", toolchain_clang())]
     lines = [f"## Isolated parsers on {PLATFORM.capitalize()}", "", *(f"- {version}" for version in versions), "", "| Suite | Targets | Tests | Seconds | Result |", "| --- | --- | --- | --- | --- |"]
     print("\n".join(versions), flush=True)
