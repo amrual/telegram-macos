@@ -8,7 +8,7 @@ import time
 import ui
 import peerCall
 import motion
-import timer from "telegram:timer"
+import timers from "telegram:timer"
 
 state reduced = false from motion.reduced()
 
@@ -516,13 +516,13 @@ CallWallpaper(index: sceneIndex(), width: data.width, height: data.height, metal
         VStack(spacing: 0) {
             let timer = callShowsTimer(data.callStatus)
             let statusText = callStatusText(data.callStatus, data.isConference)
-            let statusSize = roundedTextSize(timer ? timer.clock(elapsed) : statusText, timer ? 13 : 15)
+            let statusSize = roundedTextSize(timer ? timers.clock(elapsed) : statusText, timer ? 13 : 15)
             CallIdentityLabel(text: peerTitle(data.peer), role: .name)
                 .frame(width: 300, height: callTitleHeight()).id("callTitle")
             if timer {
                 HStack(spacing: 4, alignment: .center) {
                     CallSignalBars(reception: data.callStatus.reception ?? 4)
-                    CallIdentityLabel(text: timer.clock(elapsed), role: .timer)
+                    CallIdentityLabel(text: timers.clock(elapsed), role: .timer)
                         .frame(height: statusSize.height).id("callDuration")
                 }.frame(height: 20).pixelCenter("round").alignSelf(.leading)
                     .margin(leading: round((300 - 24 - 4 - statusSize.width) / 2), top: 5).transition(chromeTransition()).id("callTimer")

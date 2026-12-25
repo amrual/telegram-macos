@@ -73,7 +73,7 @@ func audioFilePresentation(a, v) {
 
 func audioRoundIdle(v) = v.playback == nil && v.completeAt == nil && (v.transfer.state == "unknown" || (v.transfer.state == "local" && !v.spoiler))
 
-func audioRoundPresentation(v) = v.duration == nil ? v : audioRoundIdle(v) ? ["d": timer.clock(v.duration), "mute": true, "unread": !v.consumed] : audioRoundState(v)
+func audioRoundPresentation(v) = v.duration == nil ? v : audioRoundIdle(v) ? ["d": timer.clock(round(v.duration)), "mute": true, "unread": !v.consumed] : audioRoundState(v)
 
 func audioRoundState(v) {
     let f = v.transfer

@@ -8,7 +8,7 @@ import "./chat.header.part.common.loom"
 import "./chat.header.part.panelcontent.loom"
 import "./chat.header.part.paneldata.loom"
 import "./chat.header.part.groupcall.loom"
-import timer from "telegram:timer"
+import timers from "telegram:timer"
 
 func panelHeights(m) = [
     "monoforum": 40, "search": 40, "removepaid": 40, "botmanager": 40,
@@ -337,7 +337,7 @@ func groupCallCountdownMagnitude(text) {
 }
 
 func groupCallGlyphTransition(timer, previousSeconds) {
-    let previous = previousSeconds == nil ? timer : timer.timerText(previousSeconds)
+    let previous = previousSeconds == nil ? timer : timers.timerText(previousSeconds)
     return previous == timer ? "" : groupCallCountdownMagnitude(timer) < groupCallCountdownMagnitude(previous) ? "pushUp" : "push"
 }
 
@@ -425,7 +425,7 @@ func groupCallPanel(p, motion) {
     let members = countdown ? l10n("Chat.GroupCall.Scheduled.Status", date) :
         count == 0 ? replace(l10n("Chat.GroupCall.Members_ZeroValueHolder", count), str(count), number) :
         replace(l10nPlural("Chat.GroupCall.Members", count), str(count), number)
-    let timer = countdown ? timer.timerText(remaining) : ""
+    let timer = countdown ? timers.timerText(remaining) : ""
     let metrics = groupCallTextMetrics(title, join, groupCallSegments(members, number), groupCallSegments(timer, timer),
         max(0, p.layoutWidth - 100), max(0, p.membersMeasurementWidth / 2))
     let joinHeight = metrics.joinHeight + 8

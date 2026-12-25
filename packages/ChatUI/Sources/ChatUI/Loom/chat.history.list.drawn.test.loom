@@ -144,6 +144,7 @@ test "Transfer text matches the single precision percent and byte counts of the 
 test "Round videos derive status, ring, duration and mute from raw playback" {
     expect(audioRoundPresentation(["transfer": ["state": "local"], "duration": 75, "consumed": true]).st == nil)
     expect(audioRoundPresentation(["transfer": ["state": "local"], "duration": 75, "consumed": true]).d == "01:15")
+    expect(audioRoundPresentation(["transfer": ["state": "local"], "duration": 3.6, "consumed": true]).d == "00:04")
     expect(audioRoundPresentation(["transfer": ["state": "local"], "duration": 75, "consumed": true]).mute)
     expect(!audioRoundPresentation(["transfer": ["state": "local"], "duration": 75, "consumed": true]).unread)
     expect(audioRoundPresentation(["transfer": ["state": "local"], "duration": 75, "consumed": true]).ring == nil)
