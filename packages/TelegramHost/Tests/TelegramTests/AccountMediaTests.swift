@@ -432,6 +432,27 @@ final class AccountMediaTests: XCTestCase {
         return StartContext(Self.account, shared: Self.shared, window: PortableWindow(size: CGSize(width: 800, height: 600)), environment: environment)
     }
 
+    func testTheSendWindowRowOfAFolderShowsTheSizeOfItsZip() throws {
+        let folder = Self.folder.appendingPathComponent("Shown")
+        try Self.files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("text".utf8).write(to: folder.appendingPathComponent("file"))
+        let resource = LocalFileArchiveMediaResource(randomId: 17, path: folder.path)
+        StartTheme.install { .standart }
+        let window = PortableWindow(size: CGSize(width: 1000, height: 900)), libraries = StartLibraries(Self.shared, window: window), environment = LoomUIEnvironment { libraries.context() }
+        InputDataUIHooks.install(InputDataUIHooks(mainWindow: { window }, loomEnvironment: { _ in environment }))
+        let context = StartContext(Self.account, shared: Self.shared, window: window, environment: environment)
+        let preview = try XCTUnwrap(ChatLoomAttachmentPreview.forSender(context: context, kind: .file))
+        preview.update(media: Self.file("Shown.zip", resource, "application/zip"), size: CGSize(width: 280, height: 40), parameters: nil)
+        func size() -> Int? {
+            guard case let .record(record)? = preview.view.runtime.value(of: "media") else { return nil }
+            return record["size"]?.asInt
+        }
+        XCTAssertEqual(size(), 0)
+        let zip = archiver.archive(.resource(resource), startIfNeeded: true) |> filter { if case .done = $0 { return true } else { return false } }
+        XCTAssertNotNil(Self.outcome(zip).value)
+        XCTAssertTrue(Self.wait(5) { (size() ?? 0) > 0 })
+    }
+
     func testTheShownAccountAsksForItsContacts() {
         let account = showAccount().account
         XCTAssertEqual(Self.outcome(account.importableContacts.get(), 5).value?.count, 0)
