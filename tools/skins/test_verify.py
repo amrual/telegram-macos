@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import platform
+import sys
 import tempfile
 import unittest
 from pathlib import Path, PureWindowsPath
@@ -20,6 +21,14 @@ component Separator() { Rect() }
 component Row() { Label("Title") }
 component Page() { Surface { Row() } }
 """
+
+
+class ToolOutputTests(unittest.TestCase):
+    def test_utf8_tool_output_is_read_under_a_windows_code_page(self):
+        message = "theme key \u201caccent\u201d is unknown"
+        script = f"import sys; sys.stdout.buffer.write({message.encode()!r})"
+        with patch("subprocess._text_encoding", lambda: "cp1252"):
+            self.assertEqual(verify.run([sys.executable, "-c", script]), (0, message))
 
 
 class MatrixTests(unittest.TestCase):
