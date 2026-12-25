@@ -97,16 +97,17 @@ final class ArchiverContextTests: XCTestCase {
         try? FileManager.default.removeItem(at: url)
     }
 
-    func testTwoRunsOfOneSourceWriteTwoFiles() throws {
+    func testARemoveDeletesTheFileAndTheNextRunWritesAnother() throws {
         let source = try source(3)
         guard case let .done(first)? = finish(source) else { return XCTFail("the first archive did not finish") }
         context.remove(source)
+        let deadline = Date().addingTimeInterval(20)
+        while FileManager.default.fileExists(atPath: first.path), Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
         guard case let .done(second)? = finish(source) else { return XCTFail("the second archive did not finish") }
         XCTAssertNotEqual(first, second)
-        for url in [first, second] {
-            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
-            try? FileManager.default.removeItem(at: url)
-        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        try? FileManager.default.removeItem(at: second)
     }
 
     func testArchivesLeftForADayAreRemovedWhenARunStartsButNotThoseOfRunsThatAreKept() throws {
