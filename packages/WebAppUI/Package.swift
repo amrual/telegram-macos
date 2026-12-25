@@ -88,12 +88,8 @@ package = Package(
                 .product(name: "LoomCore", package: "Loom"),
                 .product(name: "LoomTelegram", package: "LoomTelegram"),
                 .product(name: "PlatformServices", package: "PlatformServices"),
-            ] + (portableOnly ? [] : [.product(name: "LoomAppKit", package: "LoomAppKit")]),
-            path: "Tests/WebAppUITests",
-            exclude: portableOnly ? [
-                "WebPageTestSupport.swift", "MiniAppAgentBridgeTests.swift", "MiniAppPageTests.swift",
-                "WebGameSessionTests.swift", "WebappBrowserTests.swift", "WebsitePageTests.swift",
-            ] : []),
+            ] + [portableOnly ? .product(name: "LoomSignalBridge", package: "SharedCore") : .product(name: "LoomAppKit", package: "LoomAppKit")],
+            path: "Tests/WebAppUITests"),
         .testTarget(name: "BrowserFindTests", dependencies: ["BrowserFind"], path: "Tests/BrowserFindTests"),
     ]
 )
