@@ -382,17 +382,29 @@ final class AccountMediaTests: XCTestCase {
         XCTAssertTrue(Self.files.fileExists(atPath: Self.note.path))
     }
 
+    private func offered(_ resource: MediaResource) throws -> String {
+        let fetch = try XCTUnwrap(telegramAccountAuxiliaryMethods.fetchResource(Self.account.postbox, resource, .single([]), nil))
+        return try XCTUnwrap(Self.outcome(fetch |> mapToSignal { result -> Signal<String, MediaResourceDataFetchError> in
+            guard case let .moveLocalFile(path) = result else { return .complete() }
+            return .single(path)
+        }).value)
+    }
+
+    func testAnArchiveThatWasNotTakenIsGivenAgain() throws {
+        let folder = Self.folder.appendingPathComponent("tg_temp_archive_20"), resource = LocalFileArchiveMediaResource(randomId: 20, path: folder.path)
+        try Self.files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("text".utf8).write(to: folder.appendingPathComponent("file"))
+        XCTAssertEqual(try offered(resource), try offered(resource))
+        archiver.remove(.resource(resource))
+        XCTAssertTrue(Self.wait { temporary("tarchive-20-").isEmpty })
+    }
+
     func testWhatHasToBeReadableForAMomentLiesInTheTemporaryFolder() throws {
         let folder = Self.folder.appendingPathComponent("Readable"), closed = Self.temporaryFolder.path + "/temp-"
         try Self.files.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("text".utf8).write(to: folder.appendingPathComponent("file"))
         for resource in [LocalFileVideoMediaResource(randomId: 17, path: Self.film.path), LocalFileArchiveMediaResource(randomId: 18, path: folder.path)] as [MediaResource] {
-            let fetch = try XCTUnwrap(telegramAccountAuxiliaryMethods.fetchResource(Self.account.postbox, resource, .single([]), nil))
-            let path = Self.outcome(fetch |> mapToSignal { result -> Signal<String, MediaResourceDataFetchError> in
-                guard case let .moveLocalFile(path) = result else { return .complete() }
-                return .single(path)
-            }).value
-            XCTAssertTrue(try XCTUnwrap(path).hasPrefix(closed))
+            XCTAssertTrue(try offered(resource).hasPrefix(closed))
         }
         try needs("ImageDecodeService")
         let answer = try XCTUnwrap(box.fetchCachedResourceRepresentation)
