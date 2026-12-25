@@ -30,10 +30,14 @@ def run(*command, cwd=PACKAGE, output=None, **environment):
 def call_engine(system, jobs):
     windows = system == "Windows"
     library = "*/lib/call_engine.dll" if windows else "*/lib/libcall_engine.so"
-    if not any(CALL_ENGINE.glob(library)):
+
+    def finished():
+        return [path.parent for path in CALL_ENGINE.glob(library) if (path.parents[1] / "SHA256SUMS").is_file()]
+
+    if not finished():
         arch = ["--arch", "arm64" if platform.machine().lower() == "arm64" else "x64"] if windows else []
         run(sys.executable, "-B", CALLS.with_name("calls_windows.py") if windows else CALLS, CALL_ENGINE, "--jobs", jobs, *arch)
-    return next(CALL_ENGINE.glob(library)).parent
+    return finished()[0]
 
 
 def build_helper(output, jobs, package, name, suffix=""):
