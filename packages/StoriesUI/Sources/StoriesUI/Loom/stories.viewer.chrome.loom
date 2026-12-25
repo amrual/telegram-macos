@@ -533,7 +533,7 @@ component ReactionArea(a) {
         }
         if countShown {
             ZStack(alignment: .top) {
-                StoryAreaCount(text: compactCount(a.count, locale.decimalSeparator, 0), size: 17 * max(0.01, min(1.8, a.w / 140)), dark: a.dark)
+                StoryAreaCount(text: formatCompactNumber(a.count), size: 17 * max(0.01, min(1.8, a.w / 140)), dark: a.dark)
                     .lineLimit(1)
                     .counter(reversed: true)
                     .margin(top: floor((a.h * 0.765 - 5) * 2) / 2)

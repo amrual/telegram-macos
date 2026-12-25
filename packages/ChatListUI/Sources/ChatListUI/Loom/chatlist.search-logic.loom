@@ -1,3 +1,5 @@
+import counts from "telegram:counts"
+
 let ruQwerty = "йцукенгшщзфывапролдячсмить"
 let enQwerty = "qwertyuiopasdfghjklzxcvbnm"
 
@@ -42,21 +44,15 @@ func peerVerification(p) =
     (p.isFake ?? false) ? "icon.peerFake" :
     (p.isPremium ?? false) ? "icon.peerPremium" : nil
 
-func formatCount(n, pluralKey) {
-    let base = l10nPlural(pluralKey, n)
-    let formatted = formatNumber(n) ?? str(n)
-    return replace(base, str(n), formatted)
-}
-
 func directoryStatus(p, pluralKey, fallbackKey) =
-    p.subscribers != nil ? formatCount(p.subscribers, pluralKey) : l10n(fallbackKey)
+    p.subscribers != nil ? counts.grouped(l10nPlural(pluralKey, p.subscribers), p.subscribers) : l10n(fallbackKey)
 
 func globalPeerStatus(p) {
     let u = (p.username ?? "") != "" ? "@" + p.username : ""
     return u == "" ? "" :
         p.subscribers == nil ? u :
-        (p.isChannel ?? false) ? l10n("Search.Global.Channel1_other", u, p.subscribers) :
-        ((p.isGroup ?? false) || (p.isSupergroup ?? false)) ? l10n("Search.Global.Group1_other", u, p.subscribers) : u
+        (p.isChannel ?? false) ? replace(counts.grouped(l10n("Search.Global.Channel1_other", "{name}", p.subscribers), p.subscribers), "{name}", u) :
+        ((p.isGroup ?? false) || (p.isSupergroup ?? false)) ? replace(counts.grouped(l10n("Search.Global.Group1_other", "{name}", p.subscribers), p.subscribers), "{name}", u) : u
 }
 
 func peerRing(p) =

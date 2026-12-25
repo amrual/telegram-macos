@@ -15,12 +15,12 @@ requires account
 
 import messages
 import app
-import format
 import account
 import settings
 import ui
 import "./media.preview_presentation.rules.loom"
 import "./media.preview_toolbar.loom"
+import sizes from "telegram:sizes"
 
 state limits = nil from account.limits()
 state largePhotos = false from settings.get("media.send_large_photos")
@@ -82,23 +82,8 @@ state session = [
     "empty": false
 ] from messages.attachmentDraft()
 
-func localeDecimalSep() {
-    let s = formatNumber(1.5, 1) ?? "1.5"
-    return substring(s, 1, count(s) - 1)
-}
-
-func prettyUnit(n, idx) {
-    let keys = ["K", "M", "B", "T"]
-    let tenths = floor(n / 100)
-    let whole = floor(tenths / 10)
-    let frac = tenths - whole * 10
-    return tenths < 10000 || idx >= 3
-        ? (frac == 0 ? str(whole) + keys[idx] : str(whole) + localeDecimalSep() + str(frac) + keys[idx])
-        : prettyUnit(whole, idx + 1)
-}
-
 func paidStarsTotal(perItem, totalCount) = totalCount > 0 ? perItem * totalCount : 0
-func paidStarsText(n) = n <= 0 ? "" : (n < 1000 ? str(n) : prettyUnit(n, 0))
+func paidStarsText(n) = n <= 0 ? "" : formatCompactNumber(n)
 func canSpoilerState(isAppFile, canMedia, mode, isSecretChat, hasPayAmount, eligible) = !isAppFile && canMedia && mode == "media" && !isSecretChat && !hasPayAmount && eligible > 0
 func isSpoilerState(eligible, hidden) = eligible > 0 && hidden == eligible
 func canHaveCaptionState(isAppFile, mediaCount, firstCanHaveCaption, isCollage) = isAppFile || (mediaCount == 1 ? firstCanHaveCaption : (isCollage && mediaCount > 0))
@@ -531,7 +516,7 @@ component AttachmentRow(row, source) {
             ZStack(alignment: .leading) {
                 if thumb {
                     MediaPreviewFile(m: ["thumbSource": "previewSender.thumb:" + row.key, "name": facts.fileName, "w": contentWidth],
-                        fileSubtitle: format.bytes(facts.documentBytes), musicTitle: "", audioSubtitle: "")
+                        fileSubtitle: sizes.text(facts.documentBytes), musicTitle: "", audioSubtitle: "")
                 } else {
                     Media(source).frame(width: contentWidth, height: height).accessibility(attachmentLabel(facts), role: "image")
                 }

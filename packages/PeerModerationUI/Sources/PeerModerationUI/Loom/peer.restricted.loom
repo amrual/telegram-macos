@@ -18,6 +18,7 @@ import peers
 import account
 import time
 import dates from "telegram:dates"
+import timer from "telegram:timer"
 
 state peerId = ""
 state memberId = ""
@@ -51,20 +52,12 @@ func until() = editedUntil ?? initialUntil()
 func rightEnabled(bit) = bit == banSendMedia ? any(mediaSubBits(), sub => !hasBit(chat.defaults, sub)) : !hasBit(chat.defaults, bit)
 func allowed(bit) = rightEnabled(bit) && (bit == banSendMedia ? all(mediaSubBits(), sub => hasBit(chat.defaults, sub) || !hasBit(flags(), sub)) : !hasBit(flags(), bit))
 
-func intervalText(seconds) = seconds < 60 ? l10n("Timer.Seconds_other", seconds)
-    : seconds < 3600 ? l10n("Timer.Minutes_other", floor(seconds / 60))
-    : seconds < 86400 ? l10n("Timer.Hours_other", floor(seconds / 3600))
-    : seconds < 604800 ? l10n("Timer.Days_other", floor(seconds / 86400))
-    : seconds < 2592000 ? l10n("Timer.Weeks_other", floor(seconds / 604800))
-    : seconds < 31104000 ? l10n("Timer.Months_other", floor(seconds / 2592000))
-    : l10n("Timer.Years_other", max(1, floor(seconds / 31536000)))
-
 func attributionDate(timestamp) = dates.sameDay(dateParts(timestamp), dateParts(reference))
     ? l10n("Time.TodayAt", shortTime(dateParts(timestamp).hour, dateParts(timestamp).minute))
     : dates.fullDate(timestamp)
 func memberStatus(peer) = dates.userPresence(peerInfo.presence(peer, true), now, timeDifference) ?? l10n(peer.kind == "bot" ? "Presence.bot" : "Peer.Status.recently")
 func memberOnline(peer) = dates.userOnline(peerInfo.presence(peer, true), now, timeDifference)
-func duration(expiry) = expiry == 0 || expiry == forever ? l10n("Timer.Forever") : intervalText(expiry - reference)
+func duration(expiry) = expiry == 0 || expiry == forever ? l10n("Timer.Forever") : timer.timerPeriod(expiry - reference)
 
 func selectedInterval() = until() == 0 || until() == forever ? forever : until() - reference
 
@@ -82,7 +75,7 @@ on disabled(id) {
 
 on open(id) {
     if id == "timeout" {
-        ui.menu("durationPicked", map(intervals, seconds => ["id": seconds, "title": seconds == forever ? l10n("Channel.BanForever") : intervalText(seconds)]))
+        ui.menu("durationPicked", map(intervals, seconds => ["id": seconds, "title": seconds == forever ? l10n("Channel.BanForever") : timer.timerPeriod(seconds)]))
     }
     if id == "delete" && !finished {
         finished = true
@@ -142,7 +135,7 @@ FormPage(ready: available(), sections: [
                     FlatSettingsRow(id: "duration_" + str(seconds), height: 36) {
                         DesktopRadio(selected: selected == seconds)
                         Spacer().frame(width: 13)
-                        FlatSettingsLabel(text: seconds == forever ? l10n("Channel.BanForever") : intervalText(seconds))
+                        FlatSettingsLabel(text: seconds == forever ? l10n("Channel.BanForever") : timer.timerPeriod(seconds))
                         Spacer()
                     }.onTap { emit("durationPicked", seconds) }
                 }

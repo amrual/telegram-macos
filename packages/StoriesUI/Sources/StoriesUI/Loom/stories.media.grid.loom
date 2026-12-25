@@ -9,11 +9,11 @@ meta widthState = "width"
 meta heightState = "viewportHeight"
 meta lazyMargin = 0.5
 
-import format
 import dates from "telegram:dates"
 import stories
 import storyGrid
 import ui
+import timer from "telegram:timer"
 
 state session = ""
 state width = 600
@@ -117,7 +117,7 @@ func privacyIcon(audience) = audience == "closeFriends" ? "theme:Icon_PeerStory_
     : ""
 func tilePrivacy(item) = !item.own || item.audience == nil || data.selecting ? nil
     : (item.pinned ? "theme:Icon_PeerStory_Pinned:white" : privacyIcon(item.audience))
-func durationText(item) = item.seconds == nil ? "" : padStart(format.duration(item.seconds), 5, "0")
+func durationText(item) = item.seconds == nil ? "" : timer.clock(item.seconds)
 
 func archiveToast() = savedToProfile
     ? l10n(data.isChannel ? "Story.Tooltip.SavedToProfile.Channel" : "Story.Tooltip.SavedToProfile")

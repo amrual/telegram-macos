@@ -43,7 +43,7 @@ test "timer -61" {
 test "timer -1" {
     set(options: ["ready": true])
     set(privacy: ["available": true, "timeout": -1])
-    expect(contains(element("timer").text, "-1 seconds"))
+    expect(contains(element("timer").text, "-1 second"))
 }
 
 test "timer 0" {

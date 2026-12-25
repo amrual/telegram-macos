@@ -11,12 +11,12 @@ meta rightButton = "share"
 meta subtitleState = "subtitle"
 
 import app
-import format
 import navigate
 import stories
 import storySearch
 import ui
 import dates from "telegram:dates"
+import timer from "telegram:timer"
 
 state coordinate = nil
 state venue = nil
@@ -89,7 +89,7 @@ component StoryTile(story) {
             }
 
             if story.duration != nil {
-                MediaDuration(text: padStart(format.duration(story.duration), 5, "0"), live: story.streamable, kind: "search").margin(trailing: 5, bottom: 5).alignSelf(.bottomTrailing).id("duration." + story.id)
+                MediaDuration(text: timer.clock(story.duration), live: story.streamable, kind: "search").margin(trailing: 5, bottom: 5).alignSelf(.bottomTrailing).id("duration." + story.id)
             } else if story.livePhoto {
                 Icon("icon.storySearchLivePhoto").margin(trailing: 5, bottom: 5).alignSelf(.bottomTrailing)
             }

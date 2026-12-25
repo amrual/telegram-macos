@@ -9,6 +9,7 @@ import monetization
 import navigate
 import time
 import ui
+import timer from "telegram:timer"
 
 state peerId = ""
 state dashboard = ["loaded": false, "chart": nil] from monetization.stars(peerId)
@@ -23,7 +24,6 @@ func remaining() = dashboard.withdrawalDeadline == nil ? -1 : dashboard.withdraw
 func availablePositive() = hasPositiveBalance(dashboard.available, dashboard.availableNanos)
 func canWithdraw() = dashboard.withdrawEnabled && availablePositive() && (dashboard.withdrawalDeadline == nil || (now > 0 && remaining() < 0))
 func starsText(value, nanos) = nanos == 0 ? format.currency(value, "XTR") : formatUnits(round((value * 1000000000 + nanos) / 10000000), 2, 2, 2, ".", ",")
-func countdown(seconds) = seconds < 600 ? "0" + format.duration(seconds) : format.duration(seconds)
 
 on change(slot) {
     if slot == "dashboard" {
@@ -82,7 +82,7 @@ component BalanceAction(label, enabled, seconds = -1, loading = false) {
                 Label(text: label, role: .primary, tone: .onAccent).lineLimit(1).padding(top: 5)
                 HStack(spacing: 2) {
                     Picture(name: "icon.starsWithdrawLock").frame(width: 12, height: 12)
-                    Label(text: countdown(seconds), role: .small, tone: .onAccent)
+                    Label(text: timer.clock(seconds), role: .small, tone: .onAccent)
                 }.pixelCenter("floor").padding(top: 22)
             }.frame(height: 40).fillWidth()
         } else if loading {

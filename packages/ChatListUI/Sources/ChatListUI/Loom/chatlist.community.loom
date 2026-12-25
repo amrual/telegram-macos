@@ -16,6 +16,7 @@ import ui
 import "./chatlist.header-button.view.loom"
 import "./chatlist.saved-peer.view.loom"
 import rowMenus from "./chatlist.row-menu.loom"
+import counts from "telegram:counts"
 
 state data = ["ready": false, "items": []] from chats.communityDialogs()
 state title = ""
@@ -328,7 +329,7 @@ component RowDivider() {
 
 component RequestableChat(chat) {
     VStack(spacing: 0) {
-        PeerRow(id: chat.id, avatar: savedPeerAvatar(chat), title: savedPeerTitle(chat), status: chat.members > 0 ? l10n("CommunityList.Members_other", chat.members) : "",
+        PeerRow(id: chat.id, avatar: savedPeerAvatar(chat), title: savedPeerTitle(chat), status: chat.members > 0 ? counts.grouped(l10n("CommunityList.Members_other", chat.members), chat.members) : "",
                 height: 50, photo: 36, inset: 10)
         RowDivider()
     }.fillWidth()

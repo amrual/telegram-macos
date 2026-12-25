@@ -12,9 +12,9 @@ meta widthState = "width"
 
 import account
 import app
-import format
 import stories
 import ui
+import timer from "telegram:timer"
 
 state source = ""
 state backingScale = 2
@@ -94,7 +94,7 @@ component SelectStoryTile(story, smoothText, tileWidth, tileHeight, storyLabel) 
         if story.hasThumbnail {
             Picture(name: "storyTile:" + story.id).fillWidth().fillHeight().margin(trailing: 1).contentMode("stretch").alignSelf(.topLeading)
             if story.duration != nil {
-                MediaDuration(text: padStart(format.duration(story.duration), 5, "0"), live: story.streamable, smooth: smoothText)
+                MediaDuration(text: timer.clock(story.duration), live: story.streamable, smooth: smoothText)
                     .margin(leading: 5, top: 5).id("duration.\(story.id)")
             }
             if story.seenCount != nil {
