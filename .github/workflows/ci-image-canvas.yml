@@ -1,0 +1,95 @@
+name: ImageCanvasUI on Windows
+on:
+  push:
+    branches: [ci-image-canvas]
+permissions:
+  contents: read
+concurrency:
+  group: windows-whole-packages
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: pwsh
+env:
+  PYTHONUTF8: "1"
+  TELEGRAM_ENGINE: ${{ github.workspace }}\e
+  WRITER: packages/ImageCanvasUI/Sources/ImageCanvasUI/EditVideoStreamingWriter.swift
+  READER: packages/TelegramMedia/Sources/TelegramMediaUtils/VideoRenderUploadState.swift
+jobs:
+  packages:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.longpaths true && git config --global core.symlinks true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 8
+      - id: swift
+        continue-on-error: true
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - if: steps.swift.outcome == 'failure'
+        run: Start-Sleep 60
+      - if: steps.swift.outcome == 'failure'
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - name: Sources
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --depth 1 -- packages/Loom
+          if (Test-Path submodules/telegram-ios) { Remove-Item -Recurse -Force submodules/telegram-ios }
+          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          git -C submodules/telegram-ios submodule update --init --depth 1 -- third-party/mtproto-engine
+          $pin = (git -C submodules/telegram-ios rev-parse HEAD).Substring(0, 12)
+          $stage = (git rev-parse HEAD:tools/engine).Substring(0, 12)
+          "ENGINE_KEY=windows-engine-$pin-$stage" >> $env:GITHUB_ENV
+          git log -3 --format='%h %s'
+          swift --version
+      - id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ github.workspace }}\e
+          key: ${{ env.ENGINE_KEY }}
+      - name: Engine
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -B tools/engine/stage.py $env:TELEGRAM_ENGINE.Replace('\', '/')
+          cargo build --release --manifest-path "$env:TELEGRAM_ENGINE/native/Cargo.toml"
+      - if: steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ github.workspace }}\e
+          key: ${{ env.ENGINE_KEY }}
+      - id: ready
+        run: |
+          if (-not (Test-Path "$env:TELEGRAM_ENGINE/Package.swift")) { exit 1 }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+      - name: Export files, before the fix
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git checkout baac10ba997097859445598b8c8bed1f033e12ad -- $env:WRITER $env:READER
+          python -B .github/windows_package.py ImageCanvasUI EditVideoExportFilesTests
+      - name: Whole package, with the fix
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git checkout HEAD -- $env:WRITER $env:READER
+          git status --short -uno
+          python -B .github/windows_package.py ImageCanvasUI
+      - if: ${{ always() && steps.ready.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: logs
+          path: logs/*.log
+          retention-days: 5
