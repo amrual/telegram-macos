@@ -14,7 +14,15 @@ concurrency:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: LocalAnimationsCoreTests
+            minutes: 20
+          - suite: PlatformServicesTests
+            minutes: 45
+    timeout-minutes: ${{ matrix.minutes }}
     defaults:
       run:
         shell: bash
@@ -29,4 +37,4 @@ jobs:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
       - name: Build and test
-        run: python tools/test-linux-parsers LocalAnimationsCoreTests
+        run: python tools/test-linux-parsers ${{ matrix.suite }}
