@@ -44,6 +44,12 @@ let services = Target.Dependency.product(name: "PlatformServices", package: "Pla
 let projects = root + "/core-xprojects/"
 let libraries = ["ffmpeg/build/ffmpeg/lib", "libopus/build/libopus/lib", "dav1d/build/dav1d/lib", "libvpx/build/libvpx/lib"].flatMap { ["-L", projects + $0] }
 
+#if arch(arm64)
+let processor = "arm64"
+#else
+let processor = "x64"
+#endif
+
 let package = Package(
     name: "CallsMediaIsolation",
     platforms: [.macOS(.v10_13)],
@@ -71,7 +77,7 @@ let package = Package(
 )
 
 #if !os(macOS)
-if let ffmpeg = ["arm64", "x64"].map({ projects + "ffmpeg/build/" + $0 }).first(where: { FileManager.default.fileExists(atPath: $0 + "/include/libavformat/avformat.h") }) {
+if let ffmpeg = [processor].map({ projects + "ffmpeg/build/" + $0 }).first(where: { FileManager.default.fileExists(atPath: $0 + "/include/libavformat/avformat.h") }) {
     let process = Target.Dependency.product(name: "IsolatedProcess", package: "PlatformIsolation")
     package.dependencies += [.package(name: "PlatformIsolation", path: "../PlatformIsolation")]
     package.products += [.executable(name: "CallPartsService", targets: ["CallPartsService"])]
