@@ -84,7 +84,7 @@ public final class ChatLoomDrawnTextRun {
         switch kind {
         case .spoiler:
             guard let messageId = messageId ?? item.message?.id else { return false }
-            item.chatInteraction.update({ $0.updatedInterfaceState({ $0.withRevealedSpoiler(messageId) }) })
+            item.chatInteraction.revealSpoiler(messageId)
             return true
         case let .quoteExpand(block):
             guard let messageId = messageId ?? item.message?.id else { return false }

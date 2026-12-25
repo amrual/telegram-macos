@@ -19,6 +19,12 @@ extension ChatController {
             }
         }
 
+        chatInteraction.spoilerRevealed = { [weak self] messageId in
+            self?.mutateState { current in
+                current.spoilersRevealed.insert(messageId)
+            }
+        }
+
         chatInteraction.toggleDetails = { [weak self] index in
             self?.mutateState { current in
                 current.detailsExpanded.formSymmetricDifference([index])
