@@ -59,6 +59,41 @@ PDF files get no preview outside the Mac yet, and a GIF can't be sent as a film:
 
 The options of a window in [Loom's desktop kit](../Loom/Devkit/desktop/README.md), such as `--size`, `--click`, `--shot` and `--tree`, work too. The tests use them to read what the window shows.
 
+## From a fresh clone on Linux
+
+`packages/TelegramHost/build.py` names everything that is missing on the machine before it starts, with the command that installs it, so it can be run first and after each step. On Ubuntu 24.04:
+
+```sh
+sudo apt-get install -y ca-certificates curl git python3 clang-18 lld-18 llvm-18 cmake ninja-build meson nasm gperf make perl pkg-config gcc \
+    libasound2-dev libpulse-dev libpipewire-0.3-dev libglib2.0-dev libgbm-dev libdrm-dev libegl-dev libgl-dev zlib1g-dev \
+    libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxrandr-dev libxtst-dev \
+    libfontconfig-dev libfreetype-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev
+```
+
+Debian 12 has the same names, but no LLVM 18 of its own: add it from [apt.llvm.org](https://apt.llvm.org). On Fedora:
+
+```sh
+sudo dnf install -y ca-certificates curl git python3 clang18 lld18 llvm18 cmake ninja-build meson nasm gperf make perl pkgconf-pkg-config gcc \
+    alsa-lib-devel pulseaudio-libs-devel pipewire-devel glib2-devel mesa-libgbm-devel libdrm-devel libglvnd-devel zlib-ng-compat-devel \
+    libX11-devel libXcomposite-devel libXdamage-devel libXext-devel libXfixes-devel libXrandr-devel libXtst-devel \
+    fontconfig-devel freetype-devel libxkbcommon-devel libxkbcommon-x11-devel libxcb-devel
+```
+
+Then Swift 6.2 or newer from [swift.org](https://swift.org/install) and Rust from [rustup.rs](https://rustup.rs). The submodules are listed with SSH addresses; the setting on the command line takes them over HTTPS, without a key:
+
+```sh
+git clone --branch loom https://github.com/TelegramMessenger/telegram-macos.git
+cd telegram-macos
+git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init -- packages/Loom third-party/widget-sandbox submodules/tlottie submodules/tg_owt submodules/tgcalls
+git clone --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+git -C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine third-party/td/td
+python3 -B tools/engine/stage.py ../telegram-engine
+packages/TelegramHost/build.py --engine ../telegram-engine
+packages/TelegramHost/.build/debug/Telegram
+```
+
+A build that was stopped while it built FFmpeg or the call library leaves their folder behind; `build.py` names it, remove it and run again.
+
 ## Package for Linux
 
 ```sh
