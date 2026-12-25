@@ -2,6 +2,7 @@ import AppAnalytics
 import BusinessUI
 import ChatCore
 import ChatExportUI
+import ChatListUI
 import ChatModeTypes
 import Colors
 import CurrencyFormat
@@ -130,6 +131,7 @@ public enum AppLibrary {
                 call.send(event, [.record(["path": .string(path)])])
             }
         }
+        accountAction("navigate.createChannel") { context, _, _ in context.composeCreateChannel() }
         accountAction("ui.pickCalendarDay") { context, args, call in
             guard args.count == 3, let view = call.origin as? LoomView, let anchor = view.element(id: args[1].text) else { return }
             let frame = view.rect(of: anchor)

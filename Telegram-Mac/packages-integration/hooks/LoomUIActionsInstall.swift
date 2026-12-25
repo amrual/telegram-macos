@@ -249,7 +249,6 @@ let telegramLoomLibraries: LoomLibraries = {
         if let id = LoomAudioObserver.messageId(key), let controller = context.sharedContext.getAudioPlayer(), controller.playOrPause(id) { return }
         call.send("audioNotQueued", [.string(key)])
     }
-    libraries.implementAction("navigate.createChannel") { _, call in account(call)?.composeCreateChannel() }
     LoomAppDataInstall.install(libraries)
     #if !APP_STORE
     libraries.implementSource("aiTools.state") { _, _, update in
