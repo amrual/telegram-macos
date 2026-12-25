@@ -38,6 +38,14 @@ func suggestMenu() = [
 ]
 
 on suggestPicked(mode) { stickers.setSuggest(mode) }
+on reactionPicked(emoji, fileId) {
+    if emoji != nil || premium {
+        stickers.setQuickReaction(emoji != nil ? ["builtin": emoji] : ["custom": fileId])
+    } else {
+        ui.toast(l10n("CustomReaction.PremiumAlert"), nil, ["link": "openPremium", "tap": "openPremium"])
+    }
+}
+on openPremium(url) { navigate.premium("infiniteReactions") }
 on removePack(id) {
     removing = id
     ui.confirm("removeConfirmed", nil, l10n("InstalledStickers.Remove.Description"), l10n("InstalledStickers.Remove.Delete"))

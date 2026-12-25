@@ -53,4 +53,6 @@ final class StartLibrariesTests: XCTestCase {
         XCTAssertFalse(Platform.current.application.deviceModelName.isEmpty)
         XCTAssertEqual(form.loomView?.runtime.value(of: "systemName")?.asString, Platform.current.application.deviceModelName)
     }
+
+    func testAQuickReactionCanBeChosen() { XCTAssertFalse(libraries.unimplemented.contains("app.pickQuickReaction")) }
 }
