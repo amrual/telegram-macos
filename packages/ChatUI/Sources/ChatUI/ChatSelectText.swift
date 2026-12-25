@@ -372,6 +372,7 @@ public final class ChatSelectText {
     private var scrollListeners: [AnyObject] = []
     private var messageDragSelection: ChatMessageDragSelection?
     private var started:Bool = false
+    private var pressedOnHistory = false
     private var lastPressureEventStage = 0
     private var inPressedState = false
     private var locationInWindow: NSPoint? = nil
@@ -453,6 +454,7 @@ public final class ChatSelectText {
             self?.locationInWindow = event.locationInWindow
             self?.granularity = ChatTextSelectionGranularity(clickCount: event.clickCount)
             self?.messageDragSelection = nil
+            self?.pressedOnHistory = self?.table.selectionOwns(window.host(at: event.locationInWindow)) == true
 
             if let table = self?.table, let coordinates = table.selectionCoordinates {
                 let documentPoint = coordinates.point(fromWindow: event.locationInWindow)
@@ -494,6 +496,8 @@ public final class ChatSelectText {
             self?.locationInWindow = nil
             self?.isDragConfirmed = false
             self?.messageDragSelection = nil
+            let pressedOnHistory = self?.pressedOnHistory == true
+            self?.pressedOnHistory = false
 
             Queue.mainQueue().justDispatch { [weak chatInteraction] in
                 guard let table = self?.table else {return}
@@ -515,7 +519,7 @@ public final class ChatSelectText {
                         }
                     }
 
-                    if chatInteraction.presentation.reportMode == nil {
+                    if pressedOnHistory, chatInteraction.presentation.reportMode == nil {
                         if view.canDropSelection() {
                             if let result = chatInteraction.presentation.selectionState?.selectedIds.isEmpty, result {
                                 chatInteraction.update({$0.withoutSelectionState()})
@@ -523,7 +527,7 @@ public final class ChatSelectText {
                         }
                     }
                 } else {
-                    if chatInteraction.presentation.reportMode == nil {
+                    if pressedOnHistory, chatInteraction.presentation.reportMode == nil {
                         if let result = chatInteraction.presentation.selectionState?.selectedIds.isEmpty, result {
                             chatInteraction.update({$0.withoutSelectionState()})
                         }
