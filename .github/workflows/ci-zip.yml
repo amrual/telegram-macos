@@ -1,0 +1,57 @@
+name: Folder archives on Windows
+on:
+  push:
+    branches: [ci-zip]
+permissions:
+  contents: read
+concurrency:
+  group: windows-whole-packages
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  zip:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - run: git config --global core.longpaths true && git config --global core.symlinks true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - name: Sources
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --depth 1 -- packages/Loom
+          git log -3 --format='%h %s'
+      - name: Can this account list the system folder of the drive
+        run: |
+          whoami
+          foreach ($folder in 'C:\System Volume Information', 'C:\$RECYCLE.BIN') {
+            try { $count = @(Get-ChildItem -Force -LiteralPath $folder -ErrorAction Stop).Count; "$folder can be listed, $count entries" }
+            catch { "$folder can't be listed: $($_.Exception.Message)" }
+          }
+          exit 0
+      - name: With the change, all tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          swift test --package-path packages/BoundedInflate --scratch-path C:\zip-new --filter ZipArchiveTests
+      - name: Drive letter with a closed System Volume Information
+        if: ${{ !cancelled() }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          swift test --package-path packages/BoundedInflate --scratch-path C:\zip-new --filter ZipArchiveTests.testADriveWithAClosedSystemFolderIsPacked
+      - name: The old code doesn't refuse a closed folder
+        if: ${{ !cancelled() }}
+        run: python -B .github/zip_old.py HEAD~2 C:\zip-old
