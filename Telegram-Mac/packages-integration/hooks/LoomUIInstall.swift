@@ -117,7 +117,7 @@ func installLoomEngines() {
         return LoomEmojiStatusLayer.make(element, avatars: screen.images as? LoomPeerLookup, context: context)
     })
     LoomShaders.allowsDocumentPrograms = false
-    installLoomAppMenu()
+    installLoomAppMenu(current: { appDelegate?.currentContext })
     installLoomSandboxNatives()
     LoomModalView.installWindowEscapeHandler = { window, handleEscape in
         guard let window = window as? Window else { return nil }
@@ -162,21 +162,6 @@ func installLoomEngines() {
         }
         #endif
         completion(nil)
-    }
-}
-
-let loomMenuMedia: LoomNativeControlFactory = { element, _ in LoomMediaControl.menu(element.style.image) }
-
-func installLoomAppMenu() {
-    LoomAppMenuHooks.media = loomMenuMedia
-    LoomAppMenuHooks.hasIcon = { LocalAnimatedSticker(rawValue: $0) != nil }
-    LoomAppMenuHooks.images = { view in
-        guard let context = (LoomScreenController.account(of: view) as? AccountContext) ?? appDelegate?.currentContext else { return nil }
-        let images = LoomImagePipeline()
-        images.inlineMediaFactory = { [weak context] id, size, tint in
-            context.flatMap { LoomAnimatedEmoji.make(id, size: size, tint: tint, context: $0, animated: true) }
-        }
-        return images
     }
 }
 

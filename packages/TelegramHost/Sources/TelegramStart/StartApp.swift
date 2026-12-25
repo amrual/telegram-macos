@@ -64,6 +64,7 @@ final class StartApp {
         InputDataUIHooks.install(InputDataUIHooks(mainWindow: { [window] in window }, loomEnvironment: { [unowned self] _ in environment }, globalLinkExecutor: { globalLinkExecutor }))
         TelegramPeerAvatars.install()
         installChatListActions()
+        installLoomAppMenu(current: { StartContext.current })
         var openings = AppLinks(window: { [window] in window })
         openings.accounts = { [weak self] in self?.context.map { [$0] } ?? [] }
         openings.loginCode = { [weak self] in self?.signIn?.applyExternalLoginCode($0) }

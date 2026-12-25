@@ -1,4 +1,5 @@
 import Foundation
+import InputDataUI
 import LoomUI
 import LottiePlayer
 import PlatformServices
@@ -43,6 +44,17 @@ final class StartScaleTests: XCTestCase {
             XCTAssertEqual(LottieAnimationEntryKey(key: .bundle("sticker"), size: .zero).backingScale, Int(scale.rounded(.up)))
             XCTAssertTrue(wait { theme.scaleFactor == scale }, "the theme is still drawn for \(theme.scaleFactor)")
         }
+    }
+
+    func testTheStartedAppGivesItsMenusTheirIcons() throws {
+        guard ProcessInfo.processInfo.environment["TELEGRAM_TEST_ALONE"] != nil else { return try runAlone("testTheStartedAppGivesItsMenusTheirIcons") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        Self.started = try TelegramStart(folder: folder, size: TelegramStart.size, warn: { _ in })
+
+        XCTAssertTrue(LoomAppMenuHooks.hasIcon("menu_copy"))
+        XCTAssertNotNil(LoomAppMenuHooks.media)
     }
 
     private func runAlone(_ test: String) throws {

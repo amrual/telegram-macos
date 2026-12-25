@@ -99,6 +99,21 @@ public final class LoomMediaControl: LoomMediaPlaybackControl, LoomNativePlaybac
     }
 }
 
+public let loomMenuMedia: LoomNativeControlFactory = { element, _ in LoomMediaControl.menu(element.style.image) }
+
+public func installLoomAppMenu(current: @escaping () -> (any AccountContextProtocol)?) {
+    LoomAppMenuHooks.media = loomMenuMedia
+    LoomAppMenuHooks.hasIcon = { LocalAnimatedSticker(rawValue: $0) != nil }
+    LoomAppMenuHooks.images = { view in
+        guard let context = (LoomScreenController.account(of: view) as? any AccountContextProtocol) ?? current() else { return nil }
+        let images = LoomImagePipeline()
+        images.inlineMediaFactory = { [weak context] id, size, tint in
+            context.flatMap { LoomAnimatedEmoji.make(id, size: size, tint: tint, context: $0, animated: true) }
+        }
+        return images
+    }
+}
+
 private final class LoomMenuEmojiMedia: LoomMediaContent {
     private let sticker: InlineStickerItemLayer
     private var hot = false
