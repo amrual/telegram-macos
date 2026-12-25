@@ -3,11 +3,7 @@ import navigate
 import ui
 import sizes from "telegram:sizes"
 
-let notices = [
-    "birthdayFlood": "Login.FloodWait", "birthdaySaved": "Birthday.Alert.Added", "walletUnavailable": "Account.ViewController.WalletUnavailable"
-]
-
-func noticeText(kind, value) = kind == "toneSize" ? l10n("NotificationSound.Tones.SizeError", sizes.text(value)) : l10n(notices[kind] ?? "UnknownError")
+func noticeText(kind, value) = kind == "toneSize" ? l10n("NotificationSound.Tones.SizeError", sizes.text(value)) : l10n(kind == "walletUnavailable" ? "Account.ViewController.WalletUnavailable" : "UnknownError")
 
 on toast(kind) {
     ui.toast(noticeText(kind, nil))

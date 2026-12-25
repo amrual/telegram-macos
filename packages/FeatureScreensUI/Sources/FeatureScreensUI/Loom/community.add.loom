@@ -8,7 +8,6 @@ meta analytics = "community.add_chat"
 
 import peers
 import ui
-import counts from "telegram:counts"
 
 state communityId = ""
 state peerId = ""
@@ -59,7 +58,7 @@ component VisibilityRow(id, title, description, selected, separator = false) {
     }
 }
 
-func memberStatus() = (memberCount ?? 0) > 0 ? counts.grouped(l10n("CommunityAdd.Members_other", memberCount ?? 0), memberCount) : ""
+func memberStatus() = (memberCount ?? 0) > 0 ? l10n("CommunityAdd.Members_other", memberCount ?? 0) : ""
 
 FormPage(sections: [
     ["id": "chat"],
