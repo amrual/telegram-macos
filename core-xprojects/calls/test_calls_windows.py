@@ -241,6 +241,13 @@ class CallsWindowsTests(unittest.TestCase):
             self.assertEqual(error.exception.code, 2)
             visual.assert_not_called()
 
+    def test_a_folder_with_a_space_is_refused_before_the_first_library(self):
+        output = self.folder / "my calls"
+        with patch.object(sys, "argv", ["calls_windows.py", str(output)]), patch.object(sys, "platform", "win32"), patch.object(calls_windows, "visual_studio", side_effect=AssertionError("started")):
+            with self.assertRaisesRegex(SystemExit, "without spaces"):
+                calls_windows.main()
+        self.assertFalse(output.exists())
+
     def test_prefers_swift_clang_over_visual_studio(self):
         studio, swift = self.folder / "Visual Studio", self.folder / "Swift"
         for folder, tool in ((studio, "cl"), (swift, "swiftc")):
