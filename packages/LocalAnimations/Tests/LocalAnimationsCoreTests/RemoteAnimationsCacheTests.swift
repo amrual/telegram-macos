@@ -23,11 +23,28 @@ final class RemoteAnimationsCacheTests: XCTestCase {
     func testVerifiedRoundTrip() {
         XCTAssertTrue(cache.write(content, sha256: sha))
         XCTAssertEqual(cache.read(size: Int64(content.count), sha256: sha), content)
+        #if !os(Windows)
         var info = stat()
         XCTAssertEqual(lstat(cache.directory, &info), 0)
         XCTAssertEqual(info.st_mode & 0o777, 0o700)
         XCTAssertEqual(lstat(cache.path(sha256: sha), &info), 0)
         XCTAssertEqual(info.st_mode & 0o777, 0o600)
+        #endif
+    }
+
+    func testADamagedFileIsWrittenAgain() {
+        XCTAssertTrue(cache.prepareDirectory())
+        FileManager.default.createFile(atPath: cache.path(sha256: sha), contents: Data("cut".utf8))
+        XCTAssertTrue(cache.write(content, sha256: sha))
+        XCTAssertEqual(cache.read(size: Int64(content.count), sha256: sha), content)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.directory), ["\(sha).tgs"])
+    }
+
+    func testAFolderNamedInAnyAlphabet() {
+        let cache = RemoteAnimationsCache(directory: root.appendingPathComponent("Кэш 動画 é").path)
+        XCTAssertTrue(cache.write(content, sha256: sha))
+        XCTAssertTrue(cache.write(content, sha256: sha))
+        XCTAssertEqual(cache.read(size: Int64(content.count), sha256: sha), content)
     }
 
     func testSameSizeDifferentBytesAreRejected() {
@@ -42,7 +59,7 @@ final class RemoteAnimationsCacheTests: XCTestCase {
         XCTAssertTrue(cache.prepareDirectory())
         let target = self.root.appendingPathComponent("target").path
         FileManager.default.createFile(atPath: target, contents: content)
-        XCTAssertEqual(symlink(target, cache.path(sha256: sha)), 0)
+        XCTAssertNoThrow(try FileManager.default.createSymbolicLink(atPath: cache.path(sha256: sha), withDestinationPath: target))
         XCTAssertNil(cache.read(size: Int64(content.count), sha256: sha))
     }
 
@@ -51,14 +68,14 @@ final class RemoteAnimationsCacheTests: XCTestCase {
         FileManager.default.createFile(atPath: cache.path(sha256: sha), contents: content + Data(count: 1_000_000))
         XCTAssertNil(cache.read(size: Int64(content.count), sha256: sha))
         try? FileManager.default.removeItem(atPath: cache.path(sha256: sha))
-        XCTAssertEqual(mkdir(cache.path(sha256: sha), 0o700), 0)
+        XCTAssertNoThrow(try FileManager.default.createDirectory(atPath: cache.path(sha256: sha), withIntermediateDirectories: false))
         XCTAssertNil(cache.read(size: Int64(content.count), sha256: sha))
     }
 
     func testSymlinkedCacheDirectoryIsRefused() {
         let elsewhere = self.root.appendingPathComponent("elsewhere").path
-        XCTAssertEqual(mkdir(elsewhere, 0o700), 0)
-        XCTAssertEqual(symlink(elsewhere, cache.directory), 0)
+        XCTAssertNoThrow(try FileManager.default.createDirectory(atPath: elsewhere, withIntermediateDirectories: false))
+        XCTAssertNoThrow(try FileManager.default.createSymbolicLink(atPath: cache.directory, withDestinationPath: elsewhere))
         XCTAssertFalse(cache.prepareDirectory())
         XCTAssertFalse(cache.write(content, sha256: sha))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: elsewhere), [])
@@ -68,7 +85,7 @@ final class RemoteAnimationsCacheTests: XCTestCase {
         XCTAssertTrue(cache.prepareDirectory())
         let victim = self.root.appendingPathComponent("victim").path
         FileManager.default.createFile(atPath: victim, contents: Data("keep".utf8))
-        XCTAssertEqual(symlink(victim, cache.path(sha256: sha)), 0)
+        XCTAssertNoThrow(try FileManager.default.createSymbolicLink(atPath: cache.path(sha256: sha), withDestinationPath: victim))
         XCTAssertTrue(cache.write(content, sha256: sha))
         XCTAssertEqual(FileManager.default.contents(atPath: victim), Data("keep".utf8))
         XCTAssertEqual(cache.read(size: Int64(content.count), sha256: sha), content)
