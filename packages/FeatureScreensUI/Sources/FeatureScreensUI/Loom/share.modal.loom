@@ -20,6 +20,7 @@ import share
 import ui
 import navigate
 import actions from "./sidebar.folder.actions.loom"
+import timer from "telegram:timer"
 
 state collectible = nil
 state autoremove = nil
@@ -69,15 +70,8 @@ state shownFolder = 0
 state items = ["ready": false, "rows": [], "communityChildren": [:], "scope": ""] from share.items(query, searchFocused, folderId, count(destinations) > 0 ? last(destinations).kind : "", count(destinations) > 0 ? last(destinations).peerId : "", count(destinations) > 0 ? last(destinations).monoforum : false, multipleSelection)
 
 func showCaption() = multipleSelection && !blockCaptionView
-func timerText(seconds) = seconds < 60 ? l10n("Timer.Seconds_other", seconds)
-    : seconds < 3600 ? l10n("Timer.Minutes_other", floor(seconds / 60))
-    : seconds < 86400 ? l10n("Timer.Hours_other", floor(seconds / 3600))
-    : seconds < 7 * 86400 ? l10n("Timer.Days_other", floor(seconds / 86400))
-    : seconds < 30 * 86400 ? l10n("Timer.Weeks_other", floor(seconds / (7 * 86400)))
-    : seconds < 360 * 86400 ? l10n("Timer.Months_other", floor(seconds / (30 * 86400)))
-    : l10n("Timer.Years_other", max(1, floor(seconds / (365 * 86400))))
 func rowStatus(row) = autoremove == nil ? row.status
-    : row.autoDeletion != nil ? l10n("GlobalTimer.Select.StatusEnabled", timerText(row.autoDeletion)) : l10n("GlobalTimer.Select.StatusDisabled")
+    : row.autoDeletion != nil ? l10n("GlobalTimer.Select.StatusEnabled", timer.timerPeriod(row.autoDeletion)) : l10n("GlobalTimer.Select.StatusDisabled")
 func rowStatusColor(row) = (autoremove == nil ? row.statusActive && !row.isSelf : row.autoDeletion != nil) ? "accent" : "secondary"
 func searchPlaceholder() = autoremove == nil ? l10n(placeholderKey) : l10n("ChatList.Add.Placeholder")
 func inDestination() = count(destinations) > 0
@@ -138,7 +132,7 @@ func paneTransition() = paneMotion == "back" ? "slideLeftFade/0.3/spring|slideRi
 
 on appear() {
     canConfirm = alwaysEnableDone || count(tokens) > 0 || (!defaultsApplied && hasDefaultSelection)
-    if autoremove != nil { buttonState = ["title": l10n("GlobalTimer.Select.Apply", timerText(autoremove))] }
+    if autoremove != nil { buttonState = ["title": l10n("GlobalTimer.Select.Apply", timer.timerPeriod(autoremove))] }
 }
 
 on change(name) {

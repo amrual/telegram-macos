@@ -19,6 +19,7 @@ import stories
 import time
 import ui
 import videoTrim
+import timer from "telegram:timer"
 
 state session = ""
 state premium = nil from account.isPremium()
@@ -1220,7 +1221,7 @@ ZStack(alignment: .topLeading) {
 
     if s.recording {
         let seconds = s.recordingSeconds ?? 0
-        let clock = padStart(floor(seconds / 60), 2, "0") + ":" + padStart(seconds % 60, 2, "0")
+        let clock = timer.clock(seconds)
         StoryRecordingClock(clock)
             .margin(leading: sceneMidX - 34.0, top: sceneY + 14.0)
             .accessibility(l10n("StoryCreationCamera.RecordingDuration"), value: clock)

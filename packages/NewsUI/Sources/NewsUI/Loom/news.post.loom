@@ -33,17 +33,7 @@ func newsPostMenu(menu) {
     ], item => item != nil)
 }
 
-func newsPrettyStep(n, i) {
-    let units = ["K", "M", "B", "T"]
-    let tenths = floor(n / 100)
-    let whole = floor(tenths / 10)
-    let frac = tenths % 10
-    return whole < 1000 || i >= 3
-        ? (frac == 0 ? "\(whole)\(units[i])" : "\(whole).\(frac)\(units[i])")
-        : newsPrettyStep(whole, i + 1)
-}
-
-func newsCompactCount(n) = n == nil ? nil : (str(n) == n ? n : (n <= 0 ? nil : (n < 1000 ? "\(n)" : newsPrettyStep(n, 0))))
+func newsCompactCount(n) = n == nil ? nil : (str(n) == n ? n : (n <= 0 ? nil : formatCompactNumber(n)))
 
 func newsMediaLabel(kind, fallback) = fallback != nil && fallback != "" ? fallback : (kind == "gif" ? l10n("Chat.List.GIF") : (kind == "video" ? l10n("VoiceOver.Common.Video") : l10n("VoiceOver.Common.Photo")))
 

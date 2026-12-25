@@ -14,6 +14,7 @@ import "telegram:giftcard"
 import "./settings.color.shared.loom"
 import "./settings.selectcolor.purchase.shared.loom"
 import "./settings.peer-title.shared.loom"
+import counts from "telegram:counts"
 
 state screenWidth = 600
 state bar = ["title": "SelectColor.Apply", "enabled": false, "loading": false]
@@ -84,7 +85,7 @@ func showProfile() = data.destination == "all" || data.destination == "profile"
 func showGifts() = data.source == "account" && (count(visibleGifts()) > 0 || data.destination != "all")
 func nameIconFooter() = data.source == "account" ? l10n("SelectColor.Icon.Info.User") : l10n("SelectColor.Icon.Info.Channel")
 func profileIconFooter() = data.source == "account" ? l10n("SelectColor.Icon.Info.User.Profile") : (data.source == "channel" ? l10n("SelectColor.Icon.Info.Channel.Profile") : l10n("SelectColor.Icon.Info.Group.Profile"))
-func profileStatusText() = data.subscribers != nil ? (data.source == "group" ? l10n("Peer.Status.Member_other", data.subscribers) : l10n("Peer.Status.Subscribers_other", data.subscribers)) : l10n("Peer.Status.recently")
+func profileStatusText() = data.subscribers != nil ? (data.source == "group" ? counts.grouped(l10n("Peer.Status.Member_other", data.subscribers), data.subscribers) : counts.grouped(l10n("Peer.Status.Subscribers_other", data.subscribers), data.subscribers)) : l10n("Peer.Status.recently")
 func coverTone(cover) = cover == nil ? nil : (colorLightness(cover.main) > 0.8 ? "#000000" : "#ffffff")
 func profileTextColor() = data.profileCover == nil ? "text" : coverTone(data.profileCover) + "ff"
 func profileSubtextColor() = data.profileCover == nil ? "listGray" : coverTone(data.profileCover) + "66"

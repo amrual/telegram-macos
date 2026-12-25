@@ -1,3 +1,5 @@
+import format
+
 func timerPeriod(seconds) = seconds < 60 ? l10nPlural("Timer.Seconds", seconds)
     : seconds < 3600 ? l10nPlural("Timer.Minutes", floor(seconds / 60))
     : seconds < 86400 ? l10nPlural("Timer.Hours", floor(seconds / 3600))
@@ -6,7 +8,6 @@ func timerPeriod(seconds) = seconds < 60 ? l10nPlural("Timer.Seconds", seconds)
     : seconds < 360 * 86400 ? l10nPlural("Timer.Months", floor(seconds / (30 * 86400)))
     : l10nPlural("Timer.Years", max(1, floor(seconds / (365 * 86400))))
 
-func timerText(seconds) = seconds < 0 ? "-" + timerText(-seconds)
-    : seconds >= 86400 ? timerPeriod(seconds)
-    : (seconds >= 3600 ? padStart(str(floor(seconds / 3600)), 2, "0") + ":" : "")
-        + padStart(str(floor(seconds / 60) % 60), 2, "0") + ":" + padStart(str(seconds % 60), 2, "0")
+func clock(seconds) = padStart(format.duration(seconds), 5, "0")
+func timerText(seconds) = seconds < 0 ? "-" + timerText(-seconds) : seconds < 86400 ? clock(seconds) : timerPeriod(seconds)
+func brief(seconds) = seconds < 60 ? "\(max(0, seconds))s" : "\(floor(seconds / 60)):\(padStart(str(seconds % 60), 2, "0"))"

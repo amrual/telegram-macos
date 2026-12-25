@@ -465,13 +465,12 @@ component StoryInputLikeButton(c) {
 
 component StoryInputChannel(c) {
     let viewsIcon = storyInputIcon("viewers")
-    let sep = locale.decimalSeparator
-    let views = c.hasStory ? compactCount(c.seenCount ?? 0, sep, 0) : ""
+    let views = c.hasStory ? formatCompactNumber(c.seenCount ?? 0) : ""
     let reacted = c.reactedCount ?? 0
     let likes = c.hasOwnReaction && reacted == 0 ? 1 : reacted
     let forwards = c.forwardCount ?? 0
-    let likeCount = likes > 0 ? compactCount(likes, sep, 0) : ""
-    let shareCount = c.sharable && forwards > 0 ? compactCount(forwards, sep, 0) : ""
+    let likeCount = likes > 0 ? formatCompactNumber(likes) : ""
+    let shareCount = c.sharable && forwards > 0 ? formatCompactNumber(forwards) : ""
     HStack(spacing: 0) {
         HStack(spacing: 4) {
             Icon(name: viewsIcon.name).contentMode("").frame(width: viewsIcon.w, height: viewsIcon.h)

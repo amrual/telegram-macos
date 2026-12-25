@@ -3,7 +3,8 @@ meta acceptsFocus = false
 meta structuralAnimation = 0
 
 import "./chat.history.drawn.visual.loom"
-import format
+import sizes from "telegram:sizes"
+import timer from "telegram:timer"
 
 state media = null
 state editorCanResize = false
@@ -12,11 +13,11 @@ on resolveEditorResize(kind, map, spoiler) {
     editorCanResize = kind == "visual" && !map && !spoiler
 }
 
-func fileSubtitle(m) = format.bytes(m.size)
+func fileSubtitle(m) = sizes.text(m.size)
 
 func musicTitle(m) = m.trackTitle ?? m.name ?? ""
 
-func audioSubtitle(m) = (m.performer ?? "") != "" ? m.performer : format.duration(m.duration)
+func audioSubtitle(m) = (m.performer ?? "") != "" ? m.performer : timer.clock(m.duration)
 
 func tileLabel(t) = t.photo ? l10n("VoiceOver.Common.Photo")
     : t.video ? l10n("VoiceOver.Common.Video")
@@ -72,7 +73,7 @@ component PreviewVoice(m) {
         if waveformWidth(m.w) > 0 {
             PreviewWaveform(m: m)
         }
-        InkLabel(text: format.duration(m.duration), role: .secondary, ink: m.gc).lineLimit(1)
+        InkLabel(text: timer.clock(m.duration), role: .secondary, ink: m.gc).lineLimit(1)
             .offset(x: 50, y: 22).id("mediaPreviewSubtitle")
     }.frame(width: m.w, height: m.h)
 }

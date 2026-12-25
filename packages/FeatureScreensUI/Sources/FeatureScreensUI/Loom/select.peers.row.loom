@@ -1,3 +1,5 @@
+import counts from "telegram:counts"
+
 func orderedEntries(items) = sortBy(items, "index")
 
 func selectedPeer(peerId, title, avatar) = ["peerId": peerId, "tokenId": parseInt(peerId), "title": title, "avatar": avatar]
@@ -22,16 +24,7 @@ func removeTokenResult(selected, tokenId) {
     return ["peerId": removed?.peerId, "selected": filter(selected, s => s.tokenId != tokenId)]
 }
 
-func digitGroup(digits, end) = substring(digits, max(0, end - 3), end)
-
-func groupedMembers(n) {
-    let digits = str(n)
-    let length = count(digits)
-    let groups = ceil(length / 3)
-    return n < 1000 ? digits : join(map(range(groups), i => digitGroup(digits, length - 3 * (groups - i - 1))), " ")
-}
-
-func memberStatus(n) = replace(l10n("PrivacySettings.GroupMembersCount_other", n), str(n), groupedMembers(n))
+func memberStatus(n) = counts.grouped(l10n("PrivacySettings.GroupMembersCount_other", n), n)
 
 func botStatus(username) {
     let label = lower(l10n("Presence.bot"))

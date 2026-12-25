@@ -1,4 +1,5 @@
 import ui
+import timer from "telegram:timer"
 
 func fieldButtonVisibility(v) {
     let idle = v.empty && !v.editing
@@ -46,13 +47,6 @@ func fieldButtonRect(x, y, height) = [x, y + (40 - height) / 2, 40, height]
 func fieldButtonHold(id, s) = id == "shortcuts" || (id == "secretTimer" && s.timerMenu) ? "menu"
     : id == "keyboard" || id == "gift" || id == "suggestPost" ? "activateOnRelease" : "suppressTap"
 func fieldButtonPress(id) = id == "shortcuts" || id == "mute" || id == "gift" || id == "suggestPost" ? 1.03 : 1
-func fieldButtonTimerLabel(ttl) = ttl < 60 ? l10n("Timer.Seconds_other", ttl)
-    : ttl < 3600 ? l10n("Timer.Minutes_other", floor(ttl / 60))
-    : ttl < 86400 ? l10n("Timer.Hours_other", floor(ttl / 3600))
-    : ttl < 604800 ? l10n("Timer.Days_other", floor(ttl / 86400))
-    : ttl < 2419200 ? l10n("Timer.Weeks_other", floor(ttl / 604800))
-    : ttl < 31104000 ? l10n("Timer.Months_other", floor(ttl / 2419200))
-    : l10n("Timer.Years_other", max(1, floor(ttl / 31536000)))
 func fieldButtonTimerIcon(ttl) = ttl == nil ? nil
     : ttl < 60 ? l10n("MessageTimer.ShortSeconds", "\(max(1, ttl))")
     : ttl < 3600 ? l10n("MessageTimer.ShortMinutes", "\(max(1, floor(ttl / 60)))")
@@ -67,7 +61,7 @@ func fieldButtonLabel(id, s) = id == "entertainments" ? (s.emoji ? l10n("VoiceOv
     : id == "gift" ? l10n("VoiceOver.Common.Gift")
     : id == "suggestPost" ? l10n("VoiceOver.SuggestPost")
     : id == "scheduled" ? l10n("VoiceOver.ScheduledMessages")
-    : id == "secretTimer" ? (s.timerDuration == nil ? l10n("VoiceOver.SelfDestructTimerOff") : l10n("VoiceOver.SelfDestructTimerOn", fieldButtonTimerLabel(s.timerDuration)))
+    : id == "secretTimer" ? (s.timerDuration == nil ? l10n("VoiceOver.SelfDestructTimerOff") : l10n("VoiceOver.SelfDestructTimerOn", timer.timerPeriod(s.timerDuration)))
     : ""
 func fieldButtonHelp(id, s) = id == "shortcuts" ? (s.shortcuts ? l10n("Chat.InputActionsView.HideShortcuts") : l10n("Chat.InputActionsView.ShowShortcuts")) : ""
 func fieldButtonIcon(id, s) = id == "entertainments" ? (s.emoji ? "icon.chatEntertainment" : "icon.chatEntertainmentSticker")
