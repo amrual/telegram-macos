@@ -113,7 +113,6 @@ func installLoomEngines() {
         |> map { peers, visibility in peerIds.compactMap { id in id == account.peerId || visibility.allowsActivity(from: id) ? peers[id]??._asPeer() : nil } }
     }
     TelegramPeerAvatars.install()
-    LoomPeerAvatars.inlineAvatarProvider = { TelegramInlinePeerAvatar(account: $0, peer: $1, side: $2) }
     LoomScreenController.defaultLayers = .init(claims: { $0.style.image.hasPrefix(LoomEmojiStatusLayer.prefix) }, make: { element, screen in
         guard let context = screen.account as? AccountContext else { return nil }
         return LoomEmojiStatusLayer.make(element, avatars: screen.images as? LoomPeerLookup, context: context)
@@ -866,26 +865,4 @@ final class LoomAudioObserver: NSObject, APDelegate {
     func songDidStopPlaying(song: APSongItem, for controller: APController, animated: Bool) { publish() }
     func playerDidChangedTimebase(song: APSongItem, for controller: APController, animated: Bool) {}
     func audioDidCompleteQueue(for controller: APController, animated: Bool) { publish() }
-}
-
-final class TelegramInlinePeerAvatar: LoomInlineMedia {
-    private final class Placement: NSObject, CALayerDelegate {
-        let avatar = CALayer(), side: CGFloat
-        init(side: CGFloat) { self.side = side }
-        func layoutSublayers(of layer: CALayer) {
-            withoutLayerActions { avatar.frame = CGRect(x: 0, y: layer.contentsAreFlipped() ? 3 : layer.bounds.height - 3 - side, width: side, height: side) }
-        }
-    }
-    private let holder = CALayer(), placement: Placement, disposable: Disposable
-    var layer: CALayer { holder }
-    init(account: Account, peer: Peer, side: CGFloat) {
-        placement = Placement(side: side); holder.delegate = placement; holder.addSublayer(placement.avatar)
-        placement.avatar.contentsGravity = .resize
-        let photo: PeerPhoto = .peer(peer, peer.smallProfileImage, peer.namePeerColor, peerDisplayLetters(peer), nil, nil)
-        let avatar = placement.avatar
-        disposable = (peerAvatarImage(account: account, photo: photo, displayDimensions: NSMakeSize(side, side), scale: System.backingScale, font: .avatar(side / 3 + 3), genCap: true, synchronousLoad: false) |> deliverOnMainQueue).start(next: { img, _ in avatar.contents = img })
-        holder.setNeedsLayout()
-    }
-    deinit { disposable.dispose() }
-    func setPlayable(_ playable: Bool) {}
 }
