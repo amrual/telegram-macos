@@ -9,6 +9,7 @@ import LoomTelegram
 public enum LoomAppMenuHooks {
     public static var customPresenter: ((LoomMenuHost, LoomMenuOptions) -> Bool)?
     public static var media: LoomNativeControlFactory?
+    public static var layers: (claims: (Element) -> Bool, make: LoomHostedLayerFactory)?
     public static var hasIcon: (String) -> Bool = { _ in false }
     public static var images: ((PlatformHost) -> LoomImageSource?)?
     public static var context: ((TelegramPresentationTheme) -> LoomUIContext?)?
@@ -134,12 +135,10 @@ public final class LoomAppMenu {
         }
         let images = self.images
         let media = self.mediaFactory()
-        let layers: LoomHostedLayerFactory = { [weak self] element in
-            self?.accessoryLayers[element.style.image]?.make()
-        }
+        let layers: LoomHostedLayerFactory = { [weak self] element in self?.accessoryLayers[element.style.image]?.make() ?? LoomAppMenuHooks.layers?.make(element) }
         let (presenter, _) = LoomMenuDocument.presenter(entries, document: document, context: LoomSkinHost.typography(base), style: LoomMenuDocument.style(menu.presentation), followsTheme: menu.options.presentation == nil, mode: appearMode, maxHeight: 600) { document, context, state in
             let content = LoomView(document: document, context: context, initialState: state, images: images, media: media, layers: layers, trust: .app, rendersInitially: false)
-            content.hostedLayerFilter = { $0.style.image.hasPrefix(LoomMenuLayerAccessory.prefix) }
+            content.hostedLayerFilter = { $0.style.image.hasPrefix(LoomMenuLayerAccessory.prefix) || LoomAppMenuHooks.layers?.claims($0) == true }
             content.updateNow()
             return content
         }
