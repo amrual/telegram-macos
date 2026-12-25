@@ -60,7 +60,7 @@ RECIPES = {
         "ninja -C build -j{jobs} jpeg-static",
     ],
     "ffmpeg": [
-        "cp {pkgconfig} codecs-pkg-config",
+        "cp '{pkgconfig}' codecs-pkg-config",
         "./configure --enable-cross-compile --target-os=linux --arch={machine} '--cc={c}' --host-cc=clang-18 --ar=llvm-ar-18 --nm=llvm-nm-18 --ranlib=llvm-ranlib-18 --strip=llvm-strip-18"
         " --pkg-config=./codecs-pkg-config --enable-pic --enable-pthreads --enable-safe-bitstream-reader {formats}",
         "make -j{jobs}",
@@ -260,8 +260,10 @@ def main():
     if sys.platform != "linux":
         sys.exit("run this on Linux")
     names = FFMPEG if options.ffmpeg else tuple(RECIPES)
-    check(options.arch, names)
     output = options.output.resolve() / options.arch
+    if not options.ffmpeg and " " in str(output):
+        sys.exit("choose a folder without spaces, the compiler flags of the call libraries can't hold them")
+    check(options.arch, names)
     known = values(options.arch, options.jobs, output)
     if output.exists():
         sys.exit(f"{output} is there already: remove it or choose another folder")

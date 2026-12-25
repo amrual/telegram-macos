@@ -334,6 +334,8 @@ def main():
     output = options.output.resolve() / arch
     if output.exists():
         sys.exit(f"{output} is there already: remove it or choose another folder")
+    if " " in str(output):
+        sys.exit("choose a folder without spaces, configure and the compiler flags can't hold them")
     environment = clean_environment(output, visual_studio(arch, options.msvc_version) if options.msvc_version else visual_studio(arch))
     environment["PATH"] = swift_first(environment["PATH"])
     os.environ["PATH"] = environment["PATH"]
