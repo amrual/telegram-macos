@@ -1,6 +1,7 @@
 import json
 import os
 import runpy
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -305,6 +306,22 @@ class CompiledTests(unittest.TestCase):
             self.assertEqual(list((folder / "bundle").glob("*.compiled")), [])
             self.assertFalse(log.exists())
             self.assertTrue(any("out of date" in line for line in lines), lines)
+
+
+class LoomOutputTests(unittest.TestCase):
+    def test_utf8_loom_output_is_read_under_a_windows_code_page(self):
+        message = "theme key \u201caccent\u201d is unknown"
+        report = json.dumps({"passed": False, "failures": [message]}, ensure_ascii=False)
+        script = f"import sys; sys.stdout.buffer.write({report.encode()!r}); sys.exit(1)"
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            (folder / "skin.json").write_text("{}")
+            replaced = {"loom_command": lambda *_: [sys.executable, "-c", script], "official_folders": lambda: [], "app_build": lambda: "1"}
+            with patch.dict(packer["validate"].__globals__, replaced), patch("subprocess._text_encoding", lambda: "cp1252"):
+                refused = packer["validate"]([folder])
+                failed = packer["test_contracts"]()
+        self.assertIn(message, refused[0])
+        self.assertIn(message, failed[0])
 
 
 class LoomCommandTests(unittest.TestCase):
