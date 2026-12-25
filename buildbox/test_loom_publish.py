@@ -151,6 +151,7 @@ class Fixture:
             (folder / (identifier + ".loomb")).write_bytes(data)
 
 
+@unittest.skipUnless(shutil.which("xcrun"), "the publisher signs with a helper built by xcrun swiftc (CryptoKit): needs a Mac")
 class LoomPublishTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
