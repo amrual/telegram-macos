@@ -29,6 +29,7 @@ final class StartFolder {
         let arrivals = ValuePipe<[String]>(), hold = try StartLinks.hold(folder, links: links, openLinks: arrivals.putNext, warn: warn)
         if isNew { _ = PlatformFiles.save([], to: folder.appendingPathComponent(Self.own)) }
         if Self.isOwn(folder) {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
             guard performPendingLocalWipe(rootPath: folder.path, keeping: Self.kept, deleteDeviceKey: { _ in DatabaseKey.forget(in: folder, secrets: Platform.current.secrets) }) != .failed else { throw DatabaseKey.Failure.unerased }
             DispatchQueue.global(qos: .utility).async { _ = removeLocalWipeLeftovers(rootPath: folder.path) }
         }

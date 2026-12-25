@@ -13,7 +13,7 @@ The account databases are encrypted. Their key is in the keyring of the desktop,
 
 With a passcode set in the privacy settings the databases stay closed at the start until it is entered (`StartLock`, the same screen and rules as on the Mac). "Log Out and Erase" on that screen deletes the key of the databases at once and starts Telegram again, which then empties the folder (`LocalWipe`, shared with the Mac). A folder given with `--root` is emptied only if it was empty when Telegram first used it (`telegram.folder` says so), and Telegram isn't started again there; in any other folder nothing is erased, and the screen says so.
 
-The media files are encrypted too. Their key is in the encrypted database of the account. A film, a picture or a ZIP that has to be readable for a moment lies in `temp/app` of the folder of the accounts. Only the user can open it, and the next start removes what is left there. The same is true of `tg-plain` in the temporary folder of the system, which holds the copies for other programs.
+The media files are encrypted too. Their key is in the encrypted database of the account. A film, a picture or a ZIP that has to be readable for a moment lies in `temp/app` of the folder of the accounts. Only the user can open it, and the next start removes what is left there. On Linux a start makes its own temporary folder, `tg-XXXXXX` in the one of the system, and `tg-plain` is inside it. Only the user can open it, the programs that Telegram starts use it too, and the system clears it with the rest of its temporary files.
 
 `MemoryPressureMonitor` in `TelegramContext` gives memory back when the system is short of it or nobody uses the app.
 

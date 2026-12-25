@@ -16,6 +16,9 @@ import WindowsServices
 WindowsOutput.prepare()
 #endif
 
+var temporary: URL?
+do { temporary = try PlatformFiles.usePrivateTemporaryDirectory() } catch { report("The temporary files stay in the shared folder: \(error)") }
+
 var arguments = Array(CommandLine.arguments.dropFirst())
 let markedLinks = TelegramStart.takeMarkedLinks(from: &arguments)
 
@@ -67,8 +70,10 @@ do {
     start.finish()
     exit(finished && start.unopened == nil ? 0 : 1)
 } catch is TelegramStart.LinksHandedOver {
+    temporary.map(PlatformFiles.removeDirectory)
     exit(0)
 } catch {
+    temporary.map(PlatformFiles.removeDirectory)
     report("\(error)")
     exit(1)
 }
