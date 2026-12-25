@@ -82,6 +82,10 @@ private extension OpenChat {
         write { self.internalState($0, peerId, topic)?.synchronizeableInputState }
     }
 
+    func storedState() -> ChatInterfaceState? {
+        write { self.internalState($0, anna.id, nil)?.opaqueData.flatMap { try? EngineDecoder.decode(ChatInterfaceState.self, from: $0) } }
+    }
+
     func storedScroll(in peerId: PeerId = anna.id) -> MessageIndex? { write { self.internalState($0, peerId, nil)?.historyScrollMessageIndex } }
 
     func syncs(in peerId: PeerId = anna.id) -> Int32 {
@@ -152,6 +156,32 @@ extension ChatHistoryMediaModeTests {
         chat.chat.saveBeforeLeaving(until: .now() + 2)
         XCTAssertEqual(chat.stored()?.text, "from the phone")
         XCTAssertEqual(chat.syncs(), syncs)
+    }
+
+    func testEachForwardIsSentOrStaysWhenTheChatIsLeftDuringTheSend() throws {
+        let source = MessageId(peerId: anna.id, namespace: Namespaces.Message.Cloud, id: 60)
+        for (isReading, closes) in [(false, false), (false, true), (true, false), (true, true)] {
+            let chat = try openAnna(), interaction = chat.chat.chatInteraction, name = "reading: \(isReading), closes: \(closes)"
+            func count(_ text: String) -> Int {
+                chat.write { transaction in
+                    var count = 0
+                    transaction.withAllMessages(peerId: anna.id) { count += $0.text == text ? 1 : 0; return true }
+                    return count
+                }
+            }
+            interaction.update { $0.updatedInterfaceState { $0.withUpdatedForwardMessageIds([source]).withUpdatedHideSendersName(true, saveTempValue: false) } }
+            chat.type("a comment")
+            interaction.sendMessage(false, nil, nil)
+            if !isReading { XCTAssertTrue(chat.reach { !interaction.isPreparingForwardSend }, name) }
+            XCTAssertEqual(interaction.isPreparingForwardSend, isReading, name)
+            chat.chat.saveBeforeLeaving(until: .now() + 2)
+            if closes { chat.close() }
+            chat.pause(1)
+            let stored = chat.storedState(), kept = stored?.forwardMessageIds ?? []
+            XCTAssertEqual(kept.count + count("message 60") - 1, 1, name)
+            XCTAssertEqual((stored?.inputState.inputText == "a comment" ? 1 : 0) + count("a comment"), 1, name)
+            XCTAssertEqual(stored?.hideSendersName, !kept.isEmpty, name)
+        }
     }
 
     func testPhoneDraftAppearsInTheUntouchedField() throws {

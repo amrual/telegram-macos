@@ -94,11 +94,6 @@ final class DraftTests: XCTestCase {
         XCTAssertEqual(stored(context).draft?.text, "typed before the edit")
         change { $0.withoutEditMessage() }
 
-        let written = Atomic(value: false)
-        _ = context.account.postbox.transaction { _ in Thread.sleep(forTimeInterval: 0.5) }.start(completed: { _ = written.swap(true) })
-        end()
-        XCTAssertTrue(written.with { $0 })
-
         _ = context.account.postbox.transaction { _ in Thread.sleep(forTimeInterval: 6) }.start()
         send("sent while the database is busy")
         let began = Date()
@@ -107,11 +102,21 @@ final class DraftTests: XCTestCase {
         XCTAssertNil(stored(context).draft)
         XCTAssertEqual(messages(context, "sent while the database is busy"), 1)
 
+        type("an older draft")
+        end()
+        XCTAssertEqual(stored(context).draft?.text, "an older draft")
+        _ = context.account.postbox.transaction { _ in Thread.sleep(forTimeInterval: 1) }.start()
         send("sent before the switch")
         _ = start.shared.accountManager.transaction { $0.updateRecord(context.account.id) { _ in nil } }.start()
         reach { start.context !== context }
         XCTAssertNil(stored(context).draft)
         XCTAssertEqual(messages(context, "sent before the switch"), 1)
+
+        XCTAssertNil(start.main)
+        let written = Atomic(value: false)
+        _ = context.account.postbox.transaction { _ in Thread.sleep(forTimeInterval: 0.5) }.start(completed: { _ = written.swap(true) })
+        end()
+        XCTAssertTrue(written.with { $0 })
         start.finish()
     }
 }
