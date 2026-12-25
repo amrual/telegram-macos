@@ -8,9 +8,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+PACKAGE = Path(__file__).resolve().parent
+sys.path.insert(0, str(PACKAGE))
 import mac
 
-PACKAGE = Path(__file__).resolve().parent
 ROOT = PACKAGE.parents[1]
 WINDOW = ROOT / "packages/Loom/Devkit/gpui"
 CALLS = ROOT / "core-xprojects/calls/calls.py"
@@ -19,6 +20,7 @@ FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/package-app"))
 from package import app_information
+import requirements
 HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "TelegramXPC": ["LottieRenderService"]}
 
 
@@ -60,8 +62,9 @@ def main():
     system = platform.system()
     if system not in ("Linux", "Windows", "Darwin"):
         sys.exit("The window of this app is ready on Linux, Windows and macOS only")
-    if not options.engine or not (options.engine / "Package.swift").is_file():
-        sys.exit("Stage the engine first: python3 -B tools/engine/stage.py <folder>, then pass --engine <folder>")
+    unbuilt_calls = [CALL_ENGINE] if system != "Darwin" and not any(CALL_ENGINE.glob("*/lib/call_engine.dll" if system == "Windows" else "*/lib/libcall_engine.so")) else []
+    unbuilt_ffmpeg = [FFMPEG] if system == "Linux" and not any(FFMPEG.glob("*/include/libavformat/avformat.h")) else []
+    requirements.check(ROOT, system, options.engine, unbuilt_calls, unbuilt_ffmpeg)
     engine = options.engine.resolve()
     if system == "Darwin":
         os.environ |= {"MACOSX_DEPLOYMENT_TARGET": mac.DEPLOYMENT, "LOOM_PORTABLE": "1", "CARGO_PROFILE_RELEASE_STRIP": "false"}
