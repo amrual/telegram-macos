@@ -1,0 +1,104 @@
+name: Packages on Windows
+on:
+  push:
+    branches: [ci-port1]
+permissions:
+  contents: read
+concurrency:
+  group: ci-port1
+  cancel-in-progress: false
+env:
+  PYTHONUTF8: "1"
+jobs:
+  engine:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: key
+        shell: bash
+        run: |
+          pin=$(git ls-remote https://github.com/TelegramMessenger/Telegram-iOS.git refs/heads/loom-macos-pin | cut -c1-12)
+          echo "key=port1-engine-${pin}-$(git rev-parse HEAD:tools/engine | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: 'D:\engine'
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - name: Stage
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          git -C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine
+          python -B tools/engine/stage.py 'D:\engine'
+          rm -rf /d/engine/cache
+      - name: Rust library
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: cd /d/engine && cargo build --release --manifest-path native/Cargo.toml && rm -rf native/target/release/deps native/target/release/build
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: 'D:\engine'
+          key: ${{ steps.key.outputs.key }}
+  test:
+    needs: engine
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [HiddenChats, MediaPlayerCore, InputView, StarsUI, QrStudioUI]
+    env:
+      TELEGRAM_ENGINE: 'D:\engine'
+      CLIENT_NATIVE_LIBRARY: 'D:\engine\native\target\release'
+    steps:
+      - run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Sources
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          for try in 1 2 3; do git submodule update --init --depth 1 -- packages/Loom submodules/libprisma submodules/tlottie && break; sleep 10; done
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - uses: actions/cache/restore@v4
+        with:
+          path: 'D:\engine'
+          key: ${{ needs.engine.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Build
+        shell: bash
+        run: |
+          set +e +o pipefail
+          swift --version
+          swift build --build-tests -j 4 --package-path packages/${{ matrix.package }} --scratch-path .build/p -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH > build.log 2>&1; code=$?
+          sed 's/\x1b\[[0-9;]*m//g' build.log | grep -aE "error:|undefined symbol|could not open|Build complete" | sort -u | cut -c1-400 | head -150
+          echo "--- tail"; tail -25 build.log | cut -c1-400; exit $code
+      - name: Test
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set +e +o pipefail
+          export PATH="/d/engine/native/target/release:$PATH"
+          swift test --skip-build --package-path packages/${{ matrix.package }} --scratch-path .build/p -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH > test.log 2>&1; code=$?
+          grep -aE "error:|Fatal|crash|^Test Case.*(passed|failed|skipped)|Test Suite '.*Tests'|Executed|Test run with" test.log | cut -c1-400
+          echo "--- tail"; tail -15 test.log | cut -c1-400; exit $code

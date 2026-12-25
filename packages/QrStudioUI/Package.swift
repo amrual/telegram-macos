@@ -11,7 +11,7 @@ let model: [Target] = [
 #if os(macOS)
 let portableOnly = Context.environment["LOOM_PORTABLE"] == "1"
 #else
-let portableOnly = true
+let portableOnly = Context.environment["TELEGRAM_ENGINE"]?.isEmpty != false
 #endif
 
 let package: Package

@@ -78,7 +78,7 @@ let portableOnly = Context.environment["LOOM_PORTABLE"] == "1"
 let portableOnly = true
 #endif
 
-if portableOnly {
+if portableOnly && Context.environment["TELEGRAM_ENGINE"]?.isEmpty != false {
 package.platforms = nil
 package.products = []
 package.dependencies = [.package(name: "Loom", path: "../Loom"), .package(name: "SharedCore", path: "../SharedCore")]
