@@ -3210,7 +3210,7 @@ The preview controller owns the active caption, the initial content snapshot and
 | Awaiting confirmation | Confirm or cancel | Token and originating chat remain current | Closed or editing | Close on confirm. Keep the caption on cancel. |
 | Awaiting confirmation | Late or duplicate completion | Token is stale, consumed, or preview already ended | Current state | Ignore the delivery. |
 
-[Preview seeding, close and draft restoration](../packages/PreviewSenderUI/Sources/PreviewSenderUI/PreviewSenderController.swift) · [Confirmation tokens](../packages/PreviewSenderUI/Sources/PreviewSenderUI/PreviewSenderPendingActions.swift)
+[Preview seeding, close and draft restoration](../packages/PreviewSenderUI/Sources/PreviewSenderUI/PreviewSenderController.swift) · [Confirmation tokens](../packages/PreviewSenderUI/Sources/PreviewSenderRules/PreviewSenderPendingActions.swift)
 
 ### Attachment preview album
 
