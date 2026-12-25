@@ -208,11 +208,6 @@ component ProfileNavigationSurface(width, height, bar, colored = false, edge = n
     }.frame(width: width, height: height).opacity(edge == nil ? 0 : edge.opacity)
         .animation(["duration": edge != nil && edge.animated ? 0.2 : 0, "curve": "easeOut"]).hitThrough().accessibility(role: "none")
 }
-component ProfileMediaHeaderEdge(width, height) {
-    ZStack {}.frame(width: width, height: height)
-        .backdrop(material: "variableBlur", blur: 1, fade: "bottom", edgeSize: 60)
-        .hitThrough().accessibility(role: "none")
-}
 component ProfileSectionSurface(part, height, first = false, colored = false) {
     Spacer().frame(height: height).fillWidth()
 }

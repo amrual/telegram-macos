@@ -853,6 +853,16 @@ extension LoomCompilerXPCTests {
         }
     }
 
+    func testSkinKeepingARemovedComponentLoadsAndDrawsTheRest() throws {
+        let components = ["ServiceBubble": "component ServiceBubble(p) { Text(\"old\") }",
+                          "Separator": "component Separator(role = \"standard\") { Text(\"kept\").accessibility(role: \"none\") }"]
+        let package = try client.compileSkin(layer(manifest("sample", ["contracts": ["ServiceBubble": 1, "Separator": 1]]), components: components), build: 12)
+        XCTAssertEqual(package.failures, ["component.ServiceBubble": "This app has no contract ServiceBubble; the component is skipped."])
+        let prelude = try XCTUnwrap(package.prelude)
+        XCTAssertTrue(prelude.contains("Text(\"kept\")"))
+        XCTAssertFalse(prelude.contains("component ServiceBubble("))
+    }
+
     func testSkinRolePrimitiveChoicesAreDistinctAndUnknownValuesUseDefaults() throws {
         let prelude = try LoomCompiler.PreparedPrelude(LoomPrelude.telegram)
         for (name, required) in [("Label", ["text: \"Title\""]), ("Icon", ["name: \"icon.modalClose\""]), ("Surface", []), ("Separator", [])] {

@@ -2582,12 +2582,6 @@ component ListIcon(name) { Image(name).mask("thumb") }
 component ColorFill(color, shape = "rectangle") {
     ZStack { content }.background(color).cornerRadius(surfaceShapeRadii[shape] ?? 0)
 }
-component ColorChoice(color, selected) {
-    ZStack {
-        Rect().fill(.clear).border(color, 2).cornerRadius(17.5).frame(width: 35, height: 35)
-        Circle().fill(color).frame(width: 35, height: 35).scale(selected ? 0.8 : 1).animation(duration: 0.2, curve: "easeOut")
-    }
-}
 component ColorTag(spans, color) {
     HStack(spacing: 0) {
         Text(spans: spans).font(size: 11, weight: .bold).color(color).lineLimit(1)
@@ -2661,9 +2655,6 @@ component CodeText(text) {
 }
 component EmbeddedScreenSlot(source, id, height = nil) {
     Media(source).frame(height: height).fillWidth().id(id)
-}
-component SecretCodeHost(source) {
-    Media(source).font(size: 18, weight: "medium").monospaced().kerning(1.5)
 }
 component TintedLabel(text, font = "body", ink = "text", weight = "regular", smooth = false) {
     Text(text).font(font).fontWeight(weight).color(ink).smoothFonts(smooth)
