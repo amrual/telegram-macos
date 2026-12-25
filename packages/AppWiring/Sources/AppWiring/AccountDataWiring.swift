@@ -90,7 +90,7 @@ public extension LoomAppDataAccountHooks {
                 }))
             }; return d
         }
-        loginWidget = { call in
+        loginWidget = { [weak context] call in
             let target: LoginWidgetBinding? = call.host() ?? call.ownerScreen?.hostObject("loginWidget")
             return target.map { target in
             let data = target.data

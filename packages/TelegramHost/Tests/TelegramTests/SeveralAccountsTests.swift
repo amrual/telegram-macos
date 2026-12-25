@@ -140,6 +140,38 @@ final class SeveralAccountsTests: XCTestCase {
         XCTAssertEqual(shown, 2)
     }
 
+    private func isReleased(_ objects: @escaping () -> [AnyObject?]) -> Bool {
+        let released = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in objects().allSatisfy { $0 == nil } }, object: nil)
+        return XCTWaiter().wait(for: [released], timeout: 10) == .completed
+    }
+
+    private func showAndLeave(_ id: Int64, _ environment: LoomUIEnvironment, leaving: () throws -> Void = {}) throws -> () -> AnyObject? {
+        shared.switchToAccount(id: try XCTUnwrap(shared.openAccounts.state?.accounts.first { $0.1.peerId == self.person(id) }?.0), action: nil)
+        let account = try XCTUnwrap(value(shared.activeAccounts) { $0.primary?.peerId == self.person(id) }?.primary)
+        let context = StartContext(account, shared: shared, window: window, environment: environment)
+        _ = context.loomAppData
+        try leaving()
+        context.cleanup()
+        return { [weak context] in context }
+    }
+
+    func testTheAccountThatIsLeftAndTheOneThatIsLoggedOutLeaveMemory() throws {
+        try signIn(1)
+        shared.beginNewAuth(testingEnvironment: false)
+        try signIn(2)
+        let environment = LoomUIEnvironment { [libraries] in libraries!.context() }
+        let left = try (0 ..< 5).map { try showAndLeave(Int64($0 % 2 + 1), environment) }
+        XCTAssertTrue(isReleased { left.map { $0() } }, "\(left.filter { $0() != nil }.count) of 5 account contexts are still there")
+
+        weak var loggedOut: Account?
+        let last = try showAndLeave(2, environment) {
+            loggedOut = shared.openAccounts.state?.primary
+            _ = value(logoutFromAccount(id: try XCTUnwrap(loggedOut).id, accountManager: shared.accountManager, alreadyLoggedOutRemotely: false))
+            _ = value(shared.activeAccounts) { $0.accounts.count == 1 }
+        }
+        XCTAssertTrue(isReleased { [last(), loggedOut] }, "after logging out the context is \(last() == nil ? "gone" : "there"), the account \(loggedOut == nil ? "gone" : "there")")
+    }
+
     func testTheWarningTheLimitOfThreeAndTheAccountThatOpensAfterLoggingOut() throws {
         try signIn(1)
         var page = try logOutPage()
