@@ -133,7 +133,7 @@ def main():
         sys.exit(f"put {', '.join(missing)} on the PATH, see core-xprojects/ffmpeg/README.md")
     for name in ("build/temporary", "include", "lib"):
         (output / name).mkdir(parents=True)
-    (output / "pkg-config").write_text(PKG_CONFIG.replace("{output}", output.as_posix()), newline="\n")
+    (output / "pkg-config").write_text(PKG_CONFIG.replace("{output}", output.as_posix()), encoding="utf-8", newline="\n")
     known = {"jobs": options.jobs, "output": output.as_posix(), "c": C_FLAGS, "components": components(PINS["ffmpeg"].read_text())}
     started = time.monotonic()
     with ThreadPoolExecutor() as pool:

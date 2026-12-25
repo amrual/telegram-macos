@@ -259,7 +259,7 @@ def exports(description):
 
 def check_library(output, library, environment):
     path = output / f"lib/{library}.dll"
-    names = exports(run("llvm-readobj", "--coff-exports", path, env=environment, capture_output=True, text=True).stdout)
+    names = exports(run("llvm-readobj", "--coff-exports", path, env=environment, capture_output=True, encoding="utf-8", errors="replace").stdout)
     foreign = [name for name in names if not name.startswith(f"{library}_")]
     if not names or foreign:
         sys.exit(f"{path.name} exports {', '.join(foreign) or 'nothing'}")
@@ -282,8 +282,8 @@ def check_arm64_compilers(environment):
     compilers = [shutil.which(name, path=environment["PATH"]) for name in ("clang", "clang-cl")]
     if None in compilers or Path(compilers[0]).resolve().parent != Path(compilers[1]).resolve().parent:
         sys.exit("use clang and clang-cl from the same ARM64 Swift toolchain")
-    target = run("clang", "-dumpmachine", env=environment, capture_output=True, text=True).stdout.strip()
-    version = run("clang-cl", "--version", env=environment, capture_output=True, text=True).stdout
+    target = run("clang", "-dumpmachine", env=environment, capture_output=True, encoding="utf-8", errors="replace").stdout.strip()
+    version = run("clang-cl", "--version", env=environment, capture_output=True, encoding="utf-8", errors="replace").stdout
     clang_cl = re.search(r"^Target: (\S+)$", version, re.M)
     def native_target(value):
         return re.fullmatch(r"(?:aarch64|arm64)-[^-]+-windows-msvc\S*", value, re.I) is not None

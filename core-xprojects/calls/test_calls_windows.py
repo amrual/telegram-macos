@@ -328,6 +328,19 @@ class CallsWindowsTests(unittest.TestCase):
             self.assertNotIn("-DCALLS_ARCH=arm64", run.call_args_list[0].args)
             image.assert_not_called()
 
+    def test_paths_from_the_compiler_are_read_under_a_windows_code_page(self):
+        outputs = {"llvm-readobj": "File: C:/Users/\u041d/call_engine.dll\n" + EXPORTS, "clang": "aarch64-unknown-windows-msvc\n", "clang-cl": "Target: aarch64-unknown-windows-msvc\nInstalledDir: C:/Users/\u041d/bin\n"}
+
+        def run(*command, env=None, **options):
+            script = f"import sys; sys.stdout.buffer.write({outputs[command[0]].encode()!r})"
+            return subprocess.run([sys.executable, "-c", script], check=True, **options)
+
+        (self.folder / "lib").mkdir()
+        (self.folder / "lib/call_engine.dll").write_bytes(b"MZ")
+        with patch("subprocess._text_encoding", lambda: "cp1252"), patch.object(calls_windows, "run", side_effect=run), patch.object(shutil, "which", return_value="C:/bin/clang"), patch("builtins.print"):
+            calls_windows.check_library(self.folder, "call_engine", {})
+            calls_windows.check_arm64_compilers({"PATH": "C:/bin"})
+
 
 if __name__ == "__main__":
     unittest.main()
