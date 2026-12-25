@@ -7,7 +7,6 @@ meta height = 640
 meta fixedHeight = 584
 
 import modelViewer
-import sizes from "telegram:sizes"
 
 state title = ""
 state bytes = 0
@@ -107,7 +106,7 @@ ZStack(alignment: .topLeading) {
     if showsInfo {
         ModelDetailsPanel {
             Label(text: title == "" ? l10n("Model.ViewerModalController.Model") : title, role: .headline).lineLimit(1)
-            InfoLine(title: l10n("Model.ViewerModalController.Size"), value: sizes.text(bytes))
+            InfoLine(title: l10n("Model.ViewerModalController.Size"), value: formatFileSize(bytes) ?? "")
             if format != nil {
                 InfoLine(title: l10n("Model.ViewerModalController.Format"), value: upper(format))
             }

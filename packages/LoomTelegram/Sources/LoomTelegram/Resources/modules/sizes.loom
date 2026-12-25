@@ -5,6 +5,7 @@ func scaled(value, base, forced, unit) = unit < 4 && value >= (unit > 0 ? base -
 func text(bytes) = scaled(bytes * 1.0, 1024, false, 0)
 func precise(bytes) = scaled(bytes * 1.0, 1024, true, 0)
 func decimal(bytes) = scaled(bytes * 1.0, 1000, false, 0)
+func regional(bytes) = contains(formatNumber(1.5, 1) ?? "", ",") ? replace(text(bytes), ".", ",") : text(bytes)
 
 func whole(bytes) = wholeAt(bytes * 1.0, 0)
 func wholeAt(value, unit) = value >= 1000 && unit < 4 ? wholeAt(value / 1000, unit + 1) : fixed(value, 0) + " " + ["B", "KB", "MB", "GB", "TB"][unit]
