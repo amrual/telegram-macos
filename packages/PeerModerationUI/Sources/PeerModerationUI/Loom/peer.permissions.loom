@@ -9,6 +9,7 @@ import "./peer.permissions.order.loom"
 import navigate
 import peers
 import ui
+import timer from "telegram:timer"
 
 state peerId = ""
 state chat = nil from peers.moderation(peerId)
@@ -30,14 +31,7 @@ func slowSeconds() = slowShown == nil ? data.slowMode ?? 0 : slowValues()[slowSh
 func sendRestricted() = hasBit(effectiveFlags(), banSendText) || any(mediaSubBits(), bit => hasBit(effectiveFlags(), bit)) || slowSeconds() > 0
 func slowSteps() = [l10n("Channel.Permissions.SlowMode.Timeout.Off"), l10n("Channel.Permissions.SlowMode.Timeout.10s"), l10n("Channel.Permissions.SlowMode.Timeout.30s"), l10n("Channel.Permissions.SlowMode.Timeout.1m"), l10n("Channel.Permissions.SlowMode.Timeout.5m"), l10n("Channel.Permissions.SlowMode.Timeout.15m"), l10n("Channel.Permissions.SlowMode.Timeout.1h")]
 func slowValues() = [0, 10, 30, 60, 300, 900, 3600]
-func wholeUnits(seconds, unit) = (seconds - seconds % unit) / unit
-func slowInterval(seconds) = seconds < 60 ? l10n("Timer.Seconds_other", seconds)
-    : seconds < 3600 ? l10n("Timer.Minutes_other", wholeUnits(seconds, 60))
-    : seconds < 86400 ? l10n("Timer.Hours_other", wholeUnits(seconds, 3600))
-    : seconds < 604800 ? l10n("Timer.Days_other", wholeUnits(seconds, 86400))
-    : seconds < 2419200 ? l10n("Timer.Weeks_other", wholeUnits(seconds, 604800))
-    : l10n("Timer.Months_other", wholeUnits(seconds, 2419200))
-func slowDescription(seconds) = seconds > 0 ? l10n("Channel.Permissions.SlowMode.Text.Selected", slowInterval(seconds)) : l10n("Channel.Permissions.SlowMode.Text.Off")
+func slowDescription(seconds) = seconds > 0 ? l10n("Channel.Permissions.SlowMode.Text.Selected", timer.timerPeriod(seconds)) : l10n("Channel.Permissions.SlowMode.Text.Off")
 func restrictionTitle(kind) = l10n([
     "text": "GroupPermission.NoSendMessages",
     "media": "GroupPermission.NoSendMedia",

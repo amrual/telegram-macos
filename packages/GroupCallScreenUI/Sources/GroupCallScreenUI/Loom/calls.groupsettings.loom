@@ -20,6 +20,7 @@ import calls
 import rtmp
 import time
 import ui
+import timer from "telegram:timer"
 
 state source = ""
 state credentials = nil from rtmp.groupCredentials(source)
@@ -62,15 +63,7 @@ func longRecordingDuration(seconds) {
         : days < 360 ? l10n("Timer.Months_other", floor(days / 30))
         : l10n("Timer.Years_other", max(1, floor(days / 365)))
 }
-func recordingDuration(seconds) {
-    let hours = floor(seconds / 3600)
-    let minutes = padStart(str(floor(seconds / 60) % 60), 2, "0")
-    let remainder = padStart(str(seconds % 60), 2, "0")
-    let clock = minutes + ":" + remainder
-    return hours >= 24 ? longRecordingDuration(seconds)
-        : hours > 0 ? padStart(str(hours), 2, "0") + ":" + clock
-        : clock
-}
+func recordingDuration(seconds) = floor(seconds / 3600) >= 24 ? longRecordingDuration(seconds) : timer.timerText(seconds)
 func showJoin() = call.peers != nil ? (count(call.peers) > 0 && !call.isStream) : call.peer != nil
 func showComments() = call.messagesEnabled.canChange == true
 func showMute() = call.canManage && call.mutedByDefault != nil && !call.isStream && call.peer != nil
