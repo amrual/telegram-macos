@@ -14,6 +14,7 @@ import community
 import previews from "telegram:preview"
 import navigate
 import ui
+import counts from "telegram:counts"
 
 state communityId = ""
 state community = nil from community.view(communityId)
@@ -183,7 +184,7 @@ component PreviewRow(chat, separator) {
 }
 
 component RequestRow(chat, separator) {
-    let status = chat.members > 0 ? l10n("CommunityView.Members_other", chat.members) : ""
+    let status = chat.members > 0 ? counts.grouped(l10n("CommunityView.Members_other", chat.members), chat.members) : ""
     ZStack(alignment: .bottom) {
         ZStack(alignment: .top) {
             PeerRow(id: chat.id, avatar: avatar(chat), title: chat.title, status: status,

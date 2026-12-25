@@ -8,6 +8,7 @@ requires account, communityId
 import community
 import navigate
 import ui
+import counts from "telegram:counts"
 
 state communityId = ""
 state data = nil from community.edit(communityId)
@@ -196,7 +197,7 @@ component ModeRow(id, title, description, selected, enabled) {
 
 func chatStatus(chat) {
     let count = chat.memberCount
-    let members = count > 0 ? l10n("CommunityEdit.MembersCount_other", count) : ""
+    let members = count > 0 ? counts.grouped(l10n("CommunityEdit.MembersCount_other", count), count) : ""
     let visibility = chat.visible == false ? l10n("CommunityEdit.Hidden") : ""
     return members == "" ? visibility : visibility == "" ? members : "\(members), \(visibility)"
 }

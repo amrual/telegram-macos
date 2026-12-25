@@ -9,6 +9,7 @@ meta width = 340
 meta height = 400
 
 import ui
+import counts from "telegram:counts"
 
 state canMessage = false
 state chat = nil
@@ -49,7 +50,7 @@ on cancel() {
     }
 }
 
-func subtitle() = (memberCount ?? 0) > 0 ? l10n("Community.Members_other", memberCount ?? 0) : ""
+func subtitle() = (memberCount ?? 0) > 0 ? counts.grouped(l10n("Community.Members_other", memberCount ?? 0), memberCount) : ""
 
 InfoSheet(blocks: [
     ["kind": "header", "gap": sectionGap],

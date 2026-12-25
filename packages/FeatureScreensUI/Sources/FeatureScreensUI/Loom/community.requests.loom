@@ -12,6 +12,7 @@ requires account, communityId
 import peers
 import navigate
 import ui
+import counts from "telegram:counts"
 
 state communityId = ""
 state data = ["hasLoadedOnce": false, "banManageLinkedPeers": false, "requests": []] from peers.communityRequests(communityId)
@@ -95,7 +96,7 @@ component RequestRow(request, separator, suggestion, actions, privateStatus, pri
     let members = request.members
     let visible = request.visible
     let status = members > 0
-        ? l10n("CommunityRequests.MembersCount_other", members) + (visible ? "" : privateSuffix)
+        ? counts.grouped(l10n("CommunityRequests.MembersCount_other", members), members) + (visible ? "" : privateSuffix)
         : (visible ? "" : privateStatus)
     let hasStatus = status != ""
     let id = request.id

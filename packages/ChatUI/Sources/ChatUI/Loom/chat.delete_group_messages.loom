@@ -13,6 +13,7 @@ import messages
 import peers
 import ui
 import chatRights from "telegram:rights"
+import counts from "telegram:counts"
 
 state options = ["ready": false] from messages.moderation()
 state authors = [] from peers.list(options.peerIds ?? [])
@@ -69,7 +70,7 @@ func deleteLabel() = options.reactionAuthor != nil ? l10n("DeleteGroupMessages.D
 func historyLabel() = subOptions() && authorName() != nil ? l10n("DeleteGroupMessages.DeleteAllFromPeer", authorName()) : (singlePeer() ? l10n("Supergroup.DeleteRestriction.DeleteAllMessages") : l10n("Supergroup.DeleteRestriction.DeleteAllMessages.Multi"))
 func banLabel() = banFully ? (singlePeer() ? l10n("Supergroup.DeleteRestriction.BanUser") : l10n("Supergroup.DeleteRestriction.BanUser.Multi")) : (singlePeer() ? l10n("Supergroup.DeleteRestriction.RestrictUser") : l10n("Supergroup.DeleteRestriction.RestrictUser.Multi"))
 func boxLinkLabel(text) = join(split(split(text, "](")[0], "["), "")
-func warningLine(chat) = chat.members > 0 ? chat.title + " · " + l10n("DeleteGroupMessages.MemberCount_other", chat.members) : chat.title
+func warningLine(chat) = chat.members > 0 ? chat.title + " · " + counts.grouped(l10n("DeleteGroupMessages.MemberCount_other", chat.members), chat.members) : chat.title
 
 func warningRoster() {
     let chats = map(community.creatorIds, id => community.chats[id])
