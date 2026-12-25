@@ -275,7 +275,7 @@ private func scrubHiddenChatTraces(context: any AppAccountContext, peerIds: Set<
     for peerId in peerIds {
         HTMLWidgetStorage.shared.removeAll(basePath: context.account.basePath, peerId: peerId)
     }
-    let defaults = UserDefaults.standard
+    let defaults = UserDefaults.settings
     var exact: Set<String> = []
     var prefixes: [String] = []
     var suffixed: [(prefix: String, suffix: String)] = []

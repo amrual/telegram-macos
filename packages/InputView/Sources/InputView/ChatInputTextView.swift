@@ -1221,52 +1221,52 @@ extension ChatInputTextView {
     var isAutomaticBulletListEnabled: Bool {
         get {
             let key = "AutomaticBulletListEnabled\(settingsKey)"
-            if UserDefaults.standard.object(forKey: key) == nil {
+            if UserDefaults.settings.object(forKey: key) == nil {
                 return true
             }
-            return UserDefaults.standard.bool(forKey: key)
+            return UserDefaults.settings.bool(forKey: key)
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: "AutomaticBulletListEnabled\(settingsKey)")
+            UserDefaults.settings.set(newValue, forKey: "AutomaticBulletListEnabled\(settingsKey)")
         }
     }
 
     var isAutomaticNumberedListEnabled: Bool {
         get {
             let key = "AutomaticNumberedListEnabled\(settingsKey)"
-            if UserDefaults.standard.object(forKey: key) == nil {
+            if UserDefaults.settings.object(forKey: key) == nil {
                 return true
             }
-            return UserDefaults.standard.bool(forKey: key)
+            return UserDefaults.settings.bool(forKey: key)
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: "AutomaticNumberedListEnabled\(settingsKey)")
+            UserDefaults.settings.set(newValue, forKey: "AutomaticNumberedListEnabled\(settingsKey)")
         }
     }
 
     var isAutomaticDashConversionEnabled: Bool {
         get {
             let key = "AutomaticDashConversionEnabled\(settingsKey)"
-            if UserDefaults.standard.object(forKey: key) == nil {
+            if UserDefaults.settings.object(forKey: key) == nil {
                 return true
             }
-            return UserDefaults.standard.bool(forKey: key)
+            return UserDefaults.settings.bool(forKey: key)
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: "AutomaticDashConversionEnabled\(settingsKey)")
+            UserDefaults.settings.set(newValue, forKey: "AutomaticDashConversionEnabled\(settingsKey)")
         }
     }
 
     var isAutomaticDateDetectionEnabled: Bool {
         get {
             let key = "AutomaticDateDetectionEnabled1\(settingsKey)"
-            if UserDefaults.standard.object(forKey: key) == nil {
+            if UserDefaults.settings.object(forKey: key) == nil {
                 return false
             }
-            return UserDefaults.standard.bool(forKey: key)
+            return UserDefaults.settings.bool(forKey: key)
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: "AutomaticDateDetectionEnabled1\(settingsKey)")
+            UserDefaults.settings.set(newValue, forKey: "AutomaticDateDetectionEnabled1\(settingsKey)")
         }
     }
 }

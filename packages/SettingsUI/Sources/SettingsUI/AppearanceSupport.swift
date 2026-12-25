@@ -62,12 +62,12 @@ enum MonochromeThemeIntroStore {
     private static let key = "monochromeThemeTried"
 
     static var tried: Bool {
-        return UserDefaults.standard.bool(forKey: key)
+        return UserDefaults.settings.bool(forKey: key)
     }
 
     static func markTried() {
         if !tried {
-            UserDefaults.standard.set(true, forKey: key)
+            UserDefaults.settings.set(true, forKey: key)
         }
     }
 }

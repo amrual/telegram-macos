@@ -120,7 +120,7 @@ public func performOnchainGiftWalletAction(
     } else {
         guard ownsGift else { showSaleError(.notOwner); return }
     }
-    guard let operation = GiftOfferOperation(account: context.account.id.int64, scope: "sale:\(gift.slug)", timestamp: context.timestamp) else {
+    guard let operation = GiftOfferOperation(account: context.account.id.int64, scope: "sale:\(gift.slug)", timestamp: context.timestamp, defaults: .settings) else {
         showGiftNotice("listingInProgress", context: context, for: window)
         return
     }
@@ -296,7 +296,7 @@ private func fundOnchainGiftPurchase(context: any AccountContextProtocol, window
             let check: (String) -> Signal<Never, String> = { password in
                 Signal { subscriber in
                     guard wallet.stateValue.walletAddress == address,
-                          let operation = GiftOfferOperation(account: context.account.id.int64, scope: "earnings-withdrawal", timestamp: context.timestamp) else {
+                          let operation = GiftOfferOperation(account: context.account.id.int64, scope: "earnings-withdrawal", timestamp: context.timestamp, defaults: .settings) else {
                         subscriber.putError("")
                         return EmptyDisposable
                     }
@@ -454,7 +454,7 @@ public func resolveStarGiftOnchainOffer(context: any AccountContextProtocol, mes
                 return context.engine.payments.cancelStarGiftOnchainOffer(offerMessageId: card.messageId.id)
             })
         case .decline:
-            guard let operation = GiftOfferOperation(account: context.account.id.int64, scope: scope, timestamp: context.timestamp) else {
+            guard let operation = GiftOfferOperation(account: context.account.id.int64, scope: scope, timestamp: context.timestamp, defaults: .settings) else {
                 showGiftNotice("offerInProgress", context: context, for: window)
                 return
             }
@@ -531,7 +531,7 @@ private func performGiftOfferTransfer(
             fundingForm?.finishPreparation()
             return
         }
-        guard let operation = GiftOfferOperation(account: context.account.id.int64, scope: scope, timestamp: context.timestamp) else {
+        guard let operation = GiftOfferOperation(account: context.account.id.int64, scope: scope, timestamp: context.timestamp, defaults: .settings) else {
             fundingForm?.finishPreparation()
             showGiftNotice("offerInProgress", context: context, for: window)
             return

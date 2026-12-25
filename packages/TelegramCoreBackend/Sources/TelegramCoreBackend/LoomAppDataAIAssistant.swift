@@ -123,8 +123,8 @@ private final class LoomAISettingsState {
     init() { connection = service.currentConnection; enabled = service.isEnabled }
     deinit { disposables.dispose() }
     private static var finishSoundEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: finishSoundKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: finishSoundKey) }
+        get { UserDefaults.settings.object(forKey: finishSoundKey) as? Bool ?? true }
+        set { UserDefaults.settings.set(newValue, forKey: finishSoundKey) }
     }
     private static func playFinishSound() {
         guard finishSoundEnabled else { return }; let now = Date()

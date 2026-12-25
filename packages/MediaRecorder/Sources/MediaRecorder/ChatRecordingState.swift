@@ -1,5 +1,5 @@
 import AppAnalytics; import Foundation; import LoomCore; import Strings; import FoundationUtils
-import SwiftSignalKit
+import SwiftSignalKit; import PlatformServices
 import TelegramTheme
 import TelegramCore
 import TelegramContext
@@ -294,7 +294,7 @@ public final class ChatRecordingVideoState : ChatRecordingState {
         let id:Int64 = arc4random64()
         let path = temporaryMediaPath("video_message", "mp4")
         self.init(pipeline: VideoRecorderPipeline(path: path, config: VideoMessageConfig.with(appConfiguration: context.appConfiguration), liveUploading: liveUpload ? PreUploadManager(path, engine: context.engine, id: id) : nil), autohold: autohold)
-        if context.isPremium { shape = .init(rawValue: Int32(clamping: UserDefaults.standard.integer(forKey: "DVMLastShape"))) ?? .circle }
+        if context.isPremium { shape = .init(rawValue: Int32(clamping: UserDefaults.settings.integer(forKey: "DVMLastShape"))) ?? .circle }
         pipeline.notStored = { MediaRecorderHooks.shared.videoNotStored(context, $0, $1) }
     }
 
@@ -304,7 +304,7 @@ public final class ChatRecordingVideoState : ChatRecordingState {
     }
 
     public var shape: TelegramMediaVideoDisplayMetadata.Shape = .circle {
-        didSet { UserDefaults.standard.set(Int(shape.rawValue), forKey: "DVMLastShape") }
+        didSet { UserDefaults.settings.set(Int(shape.rawValue), forKey: "DVMLastShape") }
     }
     public override var isRoundVideo: Bool { true }
     
