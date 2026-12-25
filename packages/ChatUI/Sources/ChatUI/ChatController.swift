@@ -641,6 +641,11 @@ public final class ChatController<Context: AccountContextProtocol>: LoomPageSess
         setVisibleRefreshActive(active)
     }
 
+    public func saveBeforeLeaving(until deadline: DispatchTime) {
+        nextTransaction.swap(nil)?()
+        chatInteraction.saveState(scrollState: immediateScrollState(), until: deadline)
+    }
+
     private func setVisibleRefreshActive(_ isActive: Bool) {
         messageManagers[.reactions]?.setActive(isActive)
         messageManagers[.factCheck]?.setActive(isActive)

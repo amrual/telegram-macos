@@ -139,6 +139,21 @@ extension ChatHistoryMediaModeTests {
         }
     }
 
+    func testSavingBeforeLeavingKeepsTheTextItsClearingAndADraftFromThePhone() throws {
+        let chat = try openAnna()
+        for text in ["typed", ""] {
+            chat.type(text)
+            chat.chat.saveBeforeLeaving(until: .now() + 2)
+            XCTAssertEqual(chat.stored()?.text ?? "", text)
+            XCTAssertFalse(chat.chat.chatInteraction.hasUnsavedDraft)
+        }
+        let syncs = chat.syncs()
+        chat.phone(draft("from the phone", at: now))
+        chat.chat.saveBeforeLeaving(until: .now() + 2)
+        XCTAssertEqual(chat.stored()?.text, "from the phone")
+        XCTAssertEqual(chat.syncs(), syncs)
+    }
+
     func testPhoneDraftAppearsInTheUntouchedField() throws {
         for old in [nil, draft("old", at: longAgo)] {
             let chat = try openAnna(old), phone = draft("from the phone", at: now - 100), syncs = chat.syncs()
