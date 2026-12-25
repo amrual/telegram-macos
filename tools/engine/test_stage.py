@@ -4,6 +4,7 @@ import io
 import os
 import re
 import runpy
+import socket
 import subprocess
 import sys
 import tempfile
@@ -500,6 +501,20 @@ printf '#!/bin/sh\necho flatc version %s\n' "$FLATC" > "$last"
         self.assertEqual(len(commands), len(names))
         self.assertFalse([command for command in commands if "flathash" in command])
         self.assertEqual(files.listed(self.root / "cache"), {f"flatc-{generated.FLATC}/flatc"})
+
+    def test_download_that_stalls_or_has_no_server_is_named(self):
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            address = f"http://127.0.0.1:{server.getsockname()[1]}/flatc.zip"
+            for listening in (False, True):
+                if listening:
+                    server.listen()
+                with self.subTest(listening=listening), patch.dict(generated.DOWNLOADS["flatc"], {"Windows": (address, "0" * 64)}), patch("platform.system", return_value="Windows"):
+                    with patch.object(generated, "LONGEST_PAUSE", 0.5), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+                        generated.download("flatc", self.root / "cache")
+                    self.assertIn(f"{address} could not be downloaded", str(refused.exception))
+                    self.assertIn("on PATH", str(refused.exception))
+                    self.assertEqual(files.listed(self.root / "cache"), set())
 
     def test_missing_download_names_the_tool(self):
         with patch("platform.system", return_value="Darwin"), self.assertRaises(SystemExit) as refused:
