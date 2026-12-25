@@ -35,9 +35,10 @@ APP_LIBRARIES = {
     "freetype2": ("libfreetype-dev", "freetype-devel"),
     "xkbcommon": ("libxkbcommon-dev", "libxkbcommon-devel"),
     "xkbcommon-x11": ("libxkbcommon-x11-dev", "libxkbcommon-x11-devel"),
+    "xcb": ("libxcb1-dev", "libxcb-devel"),
+    "zlib": ("zlib1g-dev", "zlib-ng-compat-devel"),
 }
-FFMPEG_LIBRARIES = {"zlib": ("zlib1g-dev", "zlib-ng-compat-devel")}
-CALL_LIBRARIES = FFMPEG_LIBRARIES | {
+CALL_LIBRARIES = {
     "libpulse": ("libpulse-dev", "pulseaudio-libs-devel"),
     "libpipewire-0.3": ("libpipewire-0.3-dev", "pipewire-devel"),
     "glib-2.0": ("libglib2.0-dev", "glib2-devel"),
@@ -116,7 +117,7 @@ def linux_problems(tools, libraries):
 
 
 def checkout_problems(root, system, engine_staged, calls_needed, ffmpeg_needed):
-    needed = {"packages/Loom": "packages/Loom/Devkit/gpui/Cargo.toml"}
+    needed = {"packages/Loom": "packages/Loom/Devkit/gpui/Cargo.toml", "third-party/widget-sandbox": "third-party/widget-sandbox/Package.swift"}
     if system == "Linux":
         needed["submodules/tlottie"] = "submodules/tlottie/Cargo.toml"
     if calls_needed:
@@ -148,7 +149,7 @@ def check(root, system, engine, unbuilt_calls, unbuilt_ffmpeg):
     check_version("cargo", r"cargo (\d+)\.(\d+)", RUST, "from https://rustup.rs", problems, hints)
     if system == "Linux":
         tools = dict.fromkeys([*APP_TOOLS, *(FFMPEG_TOOLS if unbuilt_ffmpeg else ()), *(CALL_TOOLS if unbuilt_calls else ())])
-        libraries = APP_LIBRARIES | (FFMPEG_LIBRARIES if unbuilt_ffmpeg else {}) | (CALL_LIBRARIES if unbuilt_calls else {})
+        libraries = APP_LIBRARIES | (CALL_LIBRARIES if unbuilt_calls else {})
         problems += linux_problems(tools, libraries)
     if system == "Windows" and unbuilt_calls:
         tools = ["cmake", "make", "meson", "ninja", *(["nasm"] if platform.machine().lower() == "amd64" else [])]
@@ -156,6 +157,8 @@ def check(root, system, engine, unbuilt_calls, unbuilt_ffmpeg):
         if missing:
             problems.append(f"put {', '.join(missing)} on PATH, see core-xprojects/calls/README.md")
     problems += checkout_problems(root, system, engine_staged, bool(unbuilt_calls), bool(unbuilt_ffmpeg))
+    if system == "Linux":
+        problems += [f"{folder} has a space in it, where FFmpeg and the call library don't build: move the checkout to a path without spaces" for folder in [*unbuilt_ffmpeg, *unbuilt_calls][:1] if " " in str(folder)]
     problems += interrupted_builds([*unbuilt_calls, *unbuilt_ffmpeg])
     if not engine_staged:
         problems.append("the engine is not staged: python3 -B tools/engine/stage.py <folder>, then pass --engine <folder>")

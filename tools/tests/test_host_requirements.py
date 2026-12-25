@@ -13,7 +13,7 @@ sys.path.insert(0, str(HOST))
 import requirements
 
 VERSIONS = {"swift": "Swift version 6.4.4 (swift-6.4.4-RELEASE)", "cargo": "cargo 1.96.1"}
-CHECKOUT = ["packages/Loom/Devkit/gpui/Cargo.toml", "submodules/tlottie/Cargo.toml", "submodules/tg_owt/CMakeLists.txt", "submodules/tgcalls/tgcalls/Call.h",
+CHECKOUT = ["packages/Loom/Devkit/gpui/Cargo.toml", "third-party/widget-sandbox/Package.swift", "submodules/tlottie/Cargo.toml", "submodules/tg_owt/CMakeLists.txt", "submodules/tgcalls/tgcalls/Call.h",
             "submodules/telegram-ios/submodules/README.md", "submodules/telegram-ios/third-party/mtproto-engine/Cargo.toml", "submodules/telegram-ios/third-party/td/td/CMakeLists.txt",
             "engine/Package.swift", "engine/native/Cargo.toml"]
 
@@ -67,6 +67,15 @@ class Requirements(unittest.TestCase):
             self.assertEqual(self.check(), "")
         self.assertIn("swift is 6.0", notes.getvalue())
         self.assertIn("cargo is 1.75", notes.getvalue())
+
+    def test_a_path_with_a_space_stops_only_what_has_to_be_built(self):
+        with tempfile.TemporaryDirectory(prefix="my code ") as folder:
+            for name in CHECKOUT:
+                (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(folder) / name).touch()
+            self.root = Path(folder)
+            self.assertIn("has a space in it", self.check())
+            self.assertEqual(self.check("Darwin"), "")
 
     def test_interrupted_build_is_named(self):
         for arch in ("x64", "arm64"):
