@@ -97,13 +97,6 @@ let telegramLoomLibraries: LoomLibraries = {
         }) else { return }
         LoomPopovers.show(picker.controller, for: anchor)
     }
-    accountAction("app.pickQuickReaction") { context, args, call in
-        guard let id = args.first?.text, let anchor = (call.origin as? LoomView)?.popoverAnchor(id: id) else { return }
-        let picked: (TelegramMediaFile) -> Void = { file in
-            SettingsNotices.show("reactionPicked", [file.stickerText.map(Value.string) ?? .null, .int(Int(file.fileId.id)), .bool(context.isPremium)], context: context)
-        }
-        LoomScreens.popover("premium.status", for: anchor, context: context, state: ["mode": .string("reaction")], native: ["reactionCallback": picked])
-    }
     libraries.implementAsync("app.previewLocation") { args, call in
         guard let context = account(call), let address = args.first?.asString, !address.isEmpty, address.utf8.count <= 1024 else { return call.reply(.bool(false)) }
         let signal = LocationNavigation.preview(context, address: address)

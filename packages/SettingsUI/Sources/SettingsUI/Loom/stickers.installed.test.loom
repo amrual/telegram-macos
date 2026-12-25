@@ -17,3 +17,20 @@ test "the trending row counts unread sets and the quick reaction reads its built
     set(featured: nil, quick: nil)
     expect(element("trendingLoading").exists && quickLabel() == "")
 }
+
+test "a quick reaction from the picker is saved" {
+    handle("reactionPicked", args: ["👍", 42])
+    expectCall("stickers.setQuickReaction", args: [["builtin": "👍"]])
+    set(premium: true)
+    handle("reactionPicked", args: [nil, 42])
+    expectCall("stickers.setQuickReaction", args: [["custom": 42]])
+}
+
+test "a custom quick reaction without Premium offers the upgrade" {
+    set(premium: false)
+    handle("reactionPicked", args: [nil, 42])
+    expectCall("ui.toast", count: 1)
+    expectCall("stickers.setQuickReaction", count: 0)
+    handle("openPremium", args: [""])
+    expectCall("navigate.premium", args: ["infiniteReactions"], count: 1)
+}
