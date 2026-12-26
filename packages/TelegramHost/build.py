@@ -25,6 +25,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "tools/package-app"), str(ROOT / "core-xprojects")]
 import stamp
 from package import ARCHITECTURES, PROGRAM, SYSTEM, app_information, windows_resource
+import requirements
 VISUAL_STUDIO = ["-Xcxx", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"] if SYSTEM == "Windows" else []
 HELPER_BUILD = ["--build-system", "native"] if SYSTEM == "Windows" else []
 HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"] + (["DocumentRecognitionService"] if SYSTEM != "Windows" else []), "ImageDecodeXPC": ["ImageDecodeService"], "LiveCaptions": ["LiveCaptionsService"], "LoomCompilerXPC": ["LoomAssetService", "LoomCompileService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "ModelPreviewUI": ["ModelPreviewService"], "TelegramXPC": ["LottieRenderService", "CodeHighlightService"]}
@@ -197,10 +198,9 @@ def main():
     options = parser.parse_args()
     if SYSTEM not in ("Linux", "Windows", "Darwin"):
         sys.exit("The window of this app is ready on Linux, Windows and macOS only")
-    if not options.engine or not (options.engine / "Package.swift").is_file():
-        sys.exit("Stage the engine first: python3 -B tools/engine/stage.py <folder>, then pass --engine <folder>")
-    if SYSTEM != "Darwin" and not GRAMMARS.is_file():
-        sys.exit(f"{GRAMMARS.name} colours the code in messages and is missing: git submodule update --init submodules/libprisma")
+    unbuilt_calls = [CALL_ENGINE] if SYSTEM != "Darwin" and not (CALL_ENGINE / architecture() / "SHA256SUMS").is_file() else []
+    unbuilt_ffmpeg = [FFMPEG] if SYSTEM != "Darwin" and not (FFMPEG / architecture() / "include/libavutil/avutil.h").is_file() else []
+    requirements.check(ROOT, SYSTEM, options.engine, unbuilt_calls, unbuilt_ffmpeg, GRAMMARS)
     engine, scratch = options.engine.resolve(), options.scratch.resolve()
     if SYSTEM == "Darwin":
         os.environ |= {"MACOSX_DEPLOYMENT_TARGET": mac.DEPLOYMENT, "LOOM_PORTABLE": "1", "CARGO_PROFILE_RELEASE_STRIP": "false"}
