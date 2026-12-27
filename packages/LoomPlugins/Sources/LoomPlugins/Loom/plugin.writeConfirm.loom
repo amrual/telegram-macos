@@ -23,9 +23,9 @@ state button = ["title": "Plugins.ApproveAndRun", "destructive": false]
 func subtitleText() = permission == "" ? pluginName : "\(pluginName) · \(permission)"
 func confirmTitle() = primary != "" ? primary : (destructive ? l10n("Plugins.Confirm") : l10n("Plugins.ApproveAndRun"))
 func undoNote() = operation == "telegram.write.undo"
-    ? "Reverting a previous action cannot itself be undone."
-    : (undoable ? "This action is recorded in the journal and can be undone within 5 minutes."
-                : "This action is recorded in the journal and cannot be undone.")
+    ? l10n("Plugins.UndoNote.Revert")
+    : (undoable ? l10n("Plugins.UndoNote.Undoable")
+                : l10n("Plugins.UndoNote.Permanent"))
 
 on appear() {
     subtitle = subtitleText()
