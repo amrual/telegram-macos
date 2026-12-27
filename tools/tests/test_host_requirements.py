@@ -29,11 +29,12 @@ class Requirements(unittest.TestCase):
 
     def check(self, system="Linux", engine="engine", programs=lambda name: name, libraries=lambda name: True, release=None, rebuild=True):
         def answer(*command):
-            if command[0] == "pkg-config":
-                return "" if libraries(command[-1]) else None
             return VERSIONS.get(command[0])
 
-        with mock.patch.object(requirements.shutil, "which", programs), mock.patch.object(requirements, "answer", answer), mock.patch.object(requirements, "distribution", lambda: release or {}):
+        def probe(command, **_):
+            return subprocess.CompletedProcess(command, 0 if libraries(command[-1]) else 1)
+
+        with mock.patch.object(requirements.shutil, "which", programs), mock.patch.object(requirements, "answer", answer), mock.patch.object(requirements.subprocess, "run", probe), mock.patch.object(requirements, "distribution", lambda: release or {}):
             try:
                 calls, ffmpeg = ([self.root / "calls"], [self.root / "ffmpeg"]) if rebuild else ([], [])
                 requirements.check(self.root, system, self.root / engine, calls, ffmpeg)
@@ -55,7 +56,7 @@ class Requirements(unittest.TestCase):
                     self.assertIn("binary property list", message)
 
     def test_everything_that_is_missing_is_named_at_once(self):
-        message = self.check(engine="nowhere", programs=lambda name: None, libraries=lambda name: False)
+        message = self.check(engine="nowhere", programs=lambda name: None, libraries=lambda name: False, release={"ID": "ubuntu"})
         for part in ("git is not on PATH", "swift is not on PATH", "cargo is not on PATH", "rustup is not on PATH", "cc, ", "clang-18", "gperf", "pkg-config", "libxkbcommon-x11-dev", "libxtst-dev", "the engine is not staged"):
             self.assertIn(part, message)
 
