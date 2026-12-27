@@ -57,6 +57,10 @@ impl<'a> Bitmap<'a> {
                 masks = [word(40)?, word(44)?, word(48)?];
                 if header == 40 {
                     offset += if compression == 6 { 16 } else { 12 };
+                } else if bytes[header..].starts_with(&bytes[40..52])
+                    && bytes.len() >= header + 12 + source_width * 4 * source_height
+                {
+                    offset += 12;
                 }
                 let alpha_mask = if offset >= 56 { word(52)? } else { 0 };
                 let [red, green, blue] = masks;
