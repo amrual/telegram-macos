@@ -111,3 +111,16 @@ test "Tab goes to the next field and Shift+Tab to the one before" {
     key("shift+tab")
     expectCall("ui.focus", args: ["secret"])
 }
+
+test "Return goes to the next field and saves from the last one" {
+    set(kind: "socks5", host: "proxy.example.com", port: "1080")
+    tap("host")
+    expectCall("ui.focus", args: ["port"])
+    tap("port")
+    expectCall("ui.focus", args: ["username"])
+    tap("username")
+    expectCall("ui.focus", args: ["password"])
+    expectCall("proxy.check", count: 0)
+    tap("password")
+    expectCall("proxy.check", count: 1)
+}

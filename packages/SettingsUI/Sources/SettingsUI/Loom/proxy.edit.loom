@@ -74,12 +74,10 @@ on fieldKey(name, id, send) {
 }
 
 on submit(id) {
-    if measureButtons {
-        if id == "host" && trim(host) != "" { ui.focus(kind == "web" ? "secret" : "port") }
-        else if id == "port" && port != "" { ui.focus(kind == "mtp" ? "secret" : "username") }
-        else if id == "username" { ui.focus("password") }
-        else { emit("done") }
-    }
+    if id == "host" && trim(host) != "" { ui.focus(kind == "web" ? "secret" : "port") }
+    else if id == "port" && port != "" { ui.focus(kind == "mtp" ? "secret" : "username") }
+    else if id == "username" { ui.focus("password") }
+    else { emit("done") }
 }
 
 on input(id, value) {
