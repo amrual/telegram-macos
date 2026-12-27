@@ -28,6 +28,7 @@ extension ChatController {
             defer { presentation?.end() }
             let page = LoomScreens.controller("chat.screen", context: context, state: ["peerId": .int(Int(peerId.toInt64())), "additional": .bool(chat.additional)], native: ["focus": chat.focus as Any, "action": chat.action as Any]) as! LoomScreenController
             if let analyticsContext = chat.analyticsContext { binding(page)?.inheritAnalyticsContext(analyticsContext) }
+            binding(page)?.typingHold = LoomTypingHold()
             (chat.navigation ?? context.bindings.rootNavigation()).push(page)
         }
     }
@@ -74,6 +75,7 @@ extension ChatController {
         let navigation = context.isExternal ? context.bindings.rootNavigation() : chat.navigation
         context.window.makeKeyAndOrderFront(nil)
         let visit = NewsRecommendationVisit(attribution: chat.news.recommendation, translation: chat.news.translation)
+        var hold: LoomTypingHold? = LoomTypingHold()
         let open = { [weak navigation] in
             let delivery = analyticsContext?.beginPresentation()
             defer { delivery?.end() }
@@ -83,6 +85,7 @@ extension ChatController {
                 if let analyticsContext { current.inheritAnalyticsContext(analyticsContext) }
                 if let focus = chat.focus { current.chatInteraction.focusMessageId(nil, focus, .CenterEmpty) } else { current.scrollup(force: true) }
                 current.chatInteraction.invokeInitialAction(action: chat.action)
+                hold?.end(opened: true)
                 return chat.opened(navigation.controller)
             }
             let page = child(analyticsContext) {
@@ -90,6 +93,8 @@ extension ChatController {
             }
             guard let controller = binding(page) else { return }
             controller.newsRecommendationVisit = visit
+            controller.typingHold = hold ?? LoomTypingHold()
+            hold = nil
             if let present = chat.present {
                 present(navigation, page)
             } else {
@@ -100,6 +105,10 @@ extension ChatController {
         var peer = context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: location.peerId)) |> take(1) |> deliverOnMainQueue
         if let analyticsContext { peer = analyticsContext.preservingPresentation(peer) }
         _ = peer.start(next: { peer in
+            defer {
+                hold?.end(opened: false)
+                hold = nil
+            }
             guard chat.canPresent?() != false, let peer = peer?._asPeer() else { return }
             if peer.isCommunity {
                 guard let page = LoomScreens.controller("chatlist.community", context: context, state: ["communityId": .string(String(peer.id.toInt64()))]) as? LoomScreenHost else { return }

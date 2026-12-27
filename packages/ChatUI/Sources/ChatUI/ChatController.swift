@@ -888,6 +888,7 @@ public final class ChatController<Context: AccountContextProtocol>: LoomPageSess
     }
 
     private weak var focusBeforeOpening: LoomFocusTarget?
+    var typingHold: LoomTypingHold?
     var hasCaretInOtherField: Bool { isTextFocusOutsideInput && (context.window.focusTarget !== focusBeforeOpening || context.window.hasFocus(in: genericView.view)) }
 
     public func firstResponder() -> LoomFocusTarget? {
@@ -910,9 +911,10 @@ public final class ChatController<Context: AccountContextProtocol>: LoomPageSess
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.applyCaptureExclusionIfNeeded()
-            if self.genericView.view.window === self.context.window, self.navigationController?.controller === self.page, !LoomModals.has(in: self.context.window), !self.hasCaretInOtherField {
-                _ = self.context.window.makeFirstResponder(self.firstResponder())
-            }
+            let takesFocus = self.genericView.view.window === self.context.window && self.navigationController?.controller === self.page && !LoomModals.has(in: self.context.window) && !self.hasCaretInOtherField
+            if takesFocus { _ = self.context.window.makeFirstResponder(self.firstResponder()) }
+            self.typingHold?.end(opened: takesFocus)
+            self.typingHold = nil
         }
 
         let context = self.context
