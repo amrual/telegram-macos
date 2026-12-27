@@ -50,9 +50,7 @@ final class DraftTests: XCTestCase {
     private func end() { NotificationCenter.default.post(name: Platform.current.application.notification(.willTerminate), object: nil) }
 
     func testTheChatIsSavedWhenTheAppEndsAndWhenTheAccountGoes() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let folder = try temporaryFolder()
         let usual = Platform.current
         addTeardownBlock { Platform.install(usual) }
         Platform.install(Platform.headless(input: WindowInput.start()))

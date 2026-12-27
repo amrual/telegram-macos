@@ -23,9 +23,19 @@ final class LoomPopoverLifetimeTests: XCTestCase {
     }
 
     private func open() throws -> LoomPopoverHandle {
-        let handle = try XCTUnwrap(LoomPopovers.show(LoomScreenHost(frame: NSRect(x: 0, y: 0, width: 120, height: 80)), in: anchor, rect: { NSRect(x: 0, y: 0, width: 40, height: 20) }, isStatic: true))
+        let handle = try show(LoomScreenHost(frame: NSRect(x: 0, y: 0, width: 120, height: 80)))
         XCTAssertTrue(handle.isActive)
         return handle
+    }
+
+    private func readyPanel(_ height: CGFloat = 80) -> LoomScreenHost {
+        let panel = LoomScreenHost(frame: NSRect(x: 0, y: 0, width: 120, height: height))
+        panel.readyOnce()
+        return panel
+    }
+
+    private func show(_ panel: LoomScreenHost, edge: NSRectEdge? = nil, up: CGFloat = 0) throws -> LoomPopoverHandle {
+        try XCTUnwrap(LoomPopovers.show(panel, in: anchor, rect: { NSRect(x: 0, y: 0, width: 40, height: 20) }, edge: edge, inset: NSPoint(x: 0, y: up), isStatic: true))
     }
 
     func testPopoverClosesWhenItsAnchorLeavesOrChangesWindow() throws {
@@ -60,9 +70,7 @@ final class LoomPopoverLifetimeTests: XCTestCase {
             #endif
             let content = try XCTUnwrap(windows[0].contentView)
             for (edge, up) in [(NSRectEdge.maxX, CGFloat(10)), (.maxY, -15)] {
-                let panel = LoomScreenHost(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
-                panel.readyOnce()
-                let handle = try XCTUnwrap(LoomPopovers.show(panel, in: anchor, rect: { NSRect(x: 0, y: 0, width: 40, height: 20) }, edge: edge, inset: NSPoint(x: 0, y: up), isStatic: true))
+                let panel = readyPanel(), handle = try show(panel, edge: edge, up: up)
                 XCTAssertTrue(handle.isShown)
                 let frame = panel.view.convert(panel.view.bounds, to: content)
                 let top = content.isFlipped ? anchor.frame.minY - frame.minY : frame.maxY - anchor.frame.maxY
@@ -72,18 +80,22 @@ final class LoomPopoverLifetimeTests: XCTestCase {
         }
     }
 
+    func testAPanelHigherThanItsWindowFitsAboveItsAnchorAndGetsItsHeightBack() throws {
+        anchor.frame.origin.y = anchor.superview?.isFlipped == true ? 270 : 10
+        let content = try XCTUnwrap(windows[0].contentView), panel = readyPanel(390), handle = try show(panel, edge: .maxX, up: 20)
+        let frame = panel.view.convert(panel.view.bounds, to: content)
+        XCTAssertTrue(content.bounds.contains(frame) && !frame.intersects(anchor.frame), "\(frame)")
+        handle.close(animated: false)
+        XCTAssertEqual(panel.frame.height, 390)
+    }
+
     func testAnOpenPanelThatIsShownAgainStaysAtItsAnchor() throws {
         let content = try XCTUnwrap(windows[0].contentView)
-        let panel = LoomScreenHost(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
-        panel.readyOnce()
-        let show = { [anchor = anchor!] in
-            LoomPopovers.show(panel, in: anchor, rect: { NSRect(x: 0, y: 0, width: 40, height: 20) }, edge: .maxX, inset: NSPoint(x: 0, y: 10), isStatic: true)
-        }
-        let handle = try XCTUnwrap(show())
+        let panel = readyPanel(), handle = try show(panel, edge: .maxX, up: 10)
         let first = panel.view.convert(panel.view.bounds, to: content)
         for height in [CGFloat(80), 60] {
             panel.view.frame = NSRect(x: 0, y: 0, width: 120, height: height)
-            XCTAssertTrue(show() === handle)
+            XCTAssertTrue(try show(panel, edge: .maxX, up: 10) === handle)
             XCTAssertTrue(handle.isShown)
             let again = panel.view.convert(panel.view.bounds, to: content)
             XCTAssertEqual(again.size, CGSize(width: 120, height: height))

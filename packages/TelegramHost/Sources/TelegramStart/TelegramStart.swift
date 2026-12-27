@@ -19,6 +19,7 @@ public final class TelegramStart {
     public struct NewerProfile: Error {}
 
     public static let size = CGSize(width: 900, height: 640)
+    static let lowestHeight: CGFloat = 280
     private static let systemBars: CGFloat = 80
 
     public let window: PortableWindow
@@ -87,9 +88,8 @@ public final class TelegramStart {
             let app = StartApp(folder, encryption: encryption, window: window, scale: screenScale.scale, isDark: isDark, usesTestServers: usesTestServers, language: language, updates: updates, warn: warn)
             self.app = app
             waiting.forEach { $0(app) }
-            waiting = []
             lock?.close()
-            lock = nil
+            (waiting, lock) = ([], nil)
         }
         updates.start()
         _ = folder.arrivals.signal().start(next: { [weak self] in self?.received($0) })

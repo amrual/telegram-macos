@@ -30,8 +30,7 @@ final class StartChatWindowsTests: XCTestCase {
     private static var started: TelegramStart?
 
     func testAChatOpensInAWindowOfItsOwnWhereTheHostShowsMoreThanOne() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let folder = try temporaryFolder()
         _ = try LoomHostProgram([], size: TelegramStart.size)
         addTeardownBlock { LoomPresentedWindow.presenter = nil }
         let start = try TelegramStart(folder: folder, size: TelegramStart.size, warn: { _ in })
@@ -51,6 +50,7 @@ final class StartChatWindowsTests: XCTestCase {
         AppActions.perform(.chatListOpenPeerInNewWindow, main, Self.friend)
         let own = try XCTUnwrap(app.chats.context(peerId: Self.friend, accountId: id)), window = try XCTUnwrap(own.hostWindow as? PortableWindow)
         XCTAssertFalse(window === start.window)
+        XCTAssertTrue(wait { start.window.minSize.height == 280 } && window.minSize == CGSize(width: 400, height: 280), "\(start.window.minSize) \(window.minSize)")
         XCTAssertTrue(StartContext.current === main)
         XCTAssertTrue(wait { presenter.shown.map(ObjectIdentifier.init) == [ObjectIdentifier(window)] && window.title.contains(" @ ") && !window.title.hasPrefix(appName) }, window.title)
         XCTAssertEqual(ChatController<StartContext>.binding(own.bindings.rootNavigation().controller)?.chatLocation.peerId, Self.friend)

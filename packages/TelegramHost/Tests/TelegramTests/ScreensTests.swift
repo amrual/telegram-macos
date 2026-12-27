@@ -19,11 +19,8 @@ final class ScreensTests: XCTestCase {
     private var folder = URL(fileURLWithPath: "/")
 
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        folder = try temporaryFolder()
     }
-
-    override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
     private var tree: URL { folder.appendingPathComponent("tree.json") }
 
@@ -395,9 +392,7 @@ final class ScreensTests: XCTestCase {
     }
 
     func testGeneralSettingsLeaveOutForceTouch() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let folder = try temporaryFolder("")
         let page = try page("--sample", folder.path, "--open", "settings.general", shows: "Show Icon in System Tray")
         XCTAssertEqual(page.filter { $0.uppercased().contains("FORCE TOUCH") }, [])
     }

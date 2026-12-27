@@ -232,6 +232,7 @@ final class StartApp {
         context = isRestricted ? nil : session
         restricted = isRestricted ? session.flatMap(RestrictedAccountPage.init) : nil
         main = context.map { MainWindow($0, window: window, first: shared.getLaunchActionOnce(for: $0.account.id)) }
+        if main == nil { window.minSize = TelegramStart.minimumSize(for: window.frame.size, on: Platform.current.screens.all) }
         StartPlugins.activate(context, shared)
         hideContent(shared.lock.state.isPasscodeLocked)
         TelegramLoomApps.activate(context, passcode: shared.isPasscodeLocked) { [weak shared] in shared?.refreshTray() }

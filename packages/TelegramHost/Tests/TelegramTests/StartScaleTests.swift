@@ -63,13 +63,11 @@ final class StartScaleTests: XCTestCase {
     }
 
     func testTheMinimumOfTheWindowFitsTheSmallestScreen() {
-        func minimum(_ size: CGSize = TelegramStart.size, _ areas: CGSize...) -> CGSize {
+        func minimum(_ size: CGSize, _ areas: CGSize...) -> CGSize {
             TelegramStart.minimumSize(for: size, on: areas.map { PlatformScreen(displayID: nil, frame: .zero, visibleFrame: CGRect(origin: .zero, size: $0), backingScaleFactor: 1) })
         }
         let usual = CGSize(width: 380, height: 550), large = CGSize(width: 1920, height: 1040)
-        XCTAssertEqual(minimum(), usual)
-        XCTAssertEqual(minimum(TelegramStart.size, large), usual)
-        XCTAssertEqual(minimum(TelegramStart.size, CGSize(width: 1280, height: 630)), usual)
+        XCTAssertEqual([minimum(TelegramStart.size), minimum(TelegramStart.size, large), minimum(TelegramStart.size, CGSize(width: 1280, height: 630))], [usual, usual, usual])
         XCTAssertEqual(minimum(TelegramStart.size, large, CGSize(width: 960, height: 492)), CGSize(width: 380, height: 412))
         XCTAssertEqual(minimum(TelegramStart.size, large, CGSize(width: 320, height: 900)), CGSize(width: 320, height: 550))
         XCTAssertEqual(minimum(CGSize(width: 300, height: 700), large), CGSize(width: 300, height: 550))

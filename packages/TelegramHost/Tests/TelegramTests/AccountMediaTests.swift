@@ -61,6 +61,13 @@ final class RequestedSendWindow: LoomBoundLibrary {
 }
 
 extension XCTestCase {
+    func temporaryFolder(_ prefix: String = "telegram-") throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(prefix + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
     static func settles(_ isReady: () -> Bool) -> Bool {
         wait {
             LoomHostMotion.advance(to: LoomHostMotion.now() + 1)

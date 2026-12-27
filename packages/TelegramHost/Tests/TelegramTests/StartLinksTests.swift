@@ -7,12 +7,10 @@ import XCTest
 final class StartLinksTests: XCTestCase {
     private typealias Held = (lock: PlatformFileLock, listener: AnyObject?)
 
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("start-links-" + UUID().uuidString)
+    private var folder = URL(fileURLWithPath: "/")
     private var opened: [[String]] = [], shown = 0, arrives: XCTestExpectation?
 
-    override func setUpWithError() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-    override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
-
+    override func setUpWithError() throws { folder = try temporaryFolder("start-links-") }
     private func start(_ links: [String] = []) throws -> Held {
         try StartLinks.hold(folder, links: links, openLinks: { [unowned self] in opened.append($0); arrives?.fulfill() }, shown: { [unowned self] in shown += 1 }, warn: { XCTFail($0) })
     }

@@ -69,7 +69,7 @@ public final class LoomPopoverHandle {
     public private(set) var controller: LoomScreenHost?
     fileprivate var closing: LoomScreenHost?
     private var surface: PopoverPanel?
-    private var maximumHeight: CGFloat = 0, exitDelay: Double = 0.2
+    private var maximumHeight: CGFloat = 0, cutHeight: CGFloat = 0, exitDelay: Double = 0.2
     fileprivate let ready = MetaDisposable()
     fileprivate var place: () -> Void = {}
     private let anchor: () -> InteractionContentAnchor.Region?
@@ -121,8 +121,10 @@ public final class LoomPopoverHandle {
         }
         var point = source.view.point(source.rect.origin, toHost: parent)
         if edge == .maxX { point.x -= size.width }
-        let bottom = (parent.isFlipped ? parent.bounds.height - point.y : point.y) - (edge == .maxY || edge == .minX ? size.height : 0)
-        let y = round(min(max(5, bottom + inset.y), parent.bounds.height - size.height - 17)) + 7
+        let anchored = (parent.isFlipped ? parent.bounds.height - point.y : point.y) + inset.y, isBelow = edge == .maxY || edge == .minX
+        let highest = parent.bounds.height - 24, fitting = min(highest, max(200, isBelow ? anchored - 5 : highest + 7 - anchored))
+        if size.height > highest, highest > 0 { (cutHeight, size.height) = (size.height - fitting, fitting) }
+        let y = round(min(max(5, anchored - (isBelow ? size.height : 0)), parent.bounds.height - size.height - 17)) + 7
         point = NSPoint(x: round(min(max(5, point.x + inset.x), parent.bounds.width - size.width - 17)) + 7, y: parent.isFlipped ? parent.bounds.height - y - size.height : y)
         let view = controller.view
         let frame = NSRect(origin: point, size: size)
@@ -199,6 +201,7 @@ public final class LoomPopoverHandle {
         LoomPopovers.open.removeAll { $0 === self }
         surface?.remove()
         surface = nil
+        controller.view.frame.size.height += cutHeight
         controller.viewDidDisappear(animated)
         controller.didRemovedFromStack()
     }
