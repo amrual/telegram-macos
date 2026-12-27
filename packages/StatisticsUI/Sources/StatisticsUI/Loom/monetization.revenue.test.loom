@@ -109,6 +109,21 @@ test "closing the Stars amount sheet does not start a withdrawal" {
     expectCall("monetization.checkWithdrawal", count: 1)
 }
 
+test "a Stars withdrawal that can't be checked says so" {
+    scenario("stars-check-failed")
+    expect(checking == false)
+    expect(withdrawal == 1500)
+    expectCall("ui.info", count: 1)
+    expectCall("monetization.authorizeWithdrawal", count: 0)
+}
+
+test "a TON withdrawal that can't be checked says so" {
+    scenario("ton-check-failed")
+    expect(checking == false)
+    expect(withdrawal == nil)
+    expectCall("ui.info", count: 1)
+}
+
 test "ad proceeds dates use the Telegram language" {
     set(revenue: [
         "loaded": true, "isChannel": true, "isCreator": true, "isBot": false,
