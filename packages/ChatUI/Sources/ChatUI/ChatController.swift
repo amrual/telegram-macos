@@ -889,7 +889,14 @@ public final class ChatController<Context: AccountContextProtocol>: LoomPageSess
 
     private weak var focusBeforeOpening: LoomFocusTarget?
     var typingHold: LoomTypingHold?
+    var opensWithAction = false
     var hasCaretInOtherField: Bool { isTextFocusOutsideInput && (context.window.focusTarget !== focusBeforeOpening || context.window.hasFocus(in: genericView.view)) }
+
+    func endOpening(_ hold: LoomTypingHold?, acts: Bool) {
+        let takesFocus = genericView.view.window === context.window && navigationController?.controller === page && !LoomModals.has(in: context.window) && !hasCaretInOtherField
+        if takesFocus { _ = context.window.makeFirstResponder(firstResponder()) }
+        hold?.end(opened: takesFocus && !acts)
+    }
 
     public func firstResponder() -> LoomFocusTarget? {
         mode == .preview ? genericView.view : genericView.responder
@@ -911,9 +918,7 @@ public final class ChatController<Context: AccountContextProtocol>: LoomPageSess
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.applyCaptureExclusionIfNeeded()
-            let takesFocus = self.genericView.view.window === self.context.window && self.navigationController?.controller === self.page && !LoomModals.has(in: self.context.window) && !self.hasCaretInOtherField
-            if takesFocus { _ = self.context.window.makeFirstResponder(self.firstResponder()) }
-            self.typingHold?.end(opened: takesFocus)
+            self.endOpening(self.typingHold, acts: self.opensWithAction)
             self.typingHold = nil
         }
 

@@ -85,7 +85,7 @@ extension ChatController {
                 if let analyticsContext { current.inheritAnalyticsContext(analyticsContext) }
                 if let focus = chat.focus { current.chatInteraction.focusMessageId(nil, focus, .CenterEmpty) } else { current.scrollup(force: true) }
                 current.chatInteraction.invokeInitialAction(action: chat.action)
-                hold?.end(opened: true)
+                current.endOpening(hold, acts: chat.action != nil)
                 return chat.opened(navigation.controller)
             }
             let page = child(analyticsContext) {
@@ -93,7 +93,7 @@ extension ChatController {
             }
             guard let controller = binding(page) else { return }
             controller.newsRecommendationVisit = visit
-            controller.typingHold = hold ?? LoomTypingHold()
+            (controller.typingHold, controller.opensWithAction) = (hold ?? LoomTypingHold(), chat.action != nil)
             hold = nil
             if let present = chat.present {
                 present(navigation, page)

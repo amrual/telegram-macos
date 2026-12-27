@@ -260,6 +260,40 @@ extension ChatHistoryMediaModeTests {
         XCTAssertTrue(chat.reach { left == nil })
     }
 
+    private func keysHeld(until end: (LoomTypingHold) -> Void) -> [String] {
+        let hold = LoomTypingHold()
+        var typed: [String] = []
+        for (key, isReturn) in [("x", false), ("enter", true)] { XCTAssertTrue(LoomTypingHold.keeps(isReturn: isReturn) { typed.append(key) }) }
+        end(hold)
+        return typed
+    }
+
+    func testAChatOpenedWithAnActionTakesTheHeldLettersButNoReturn() throws {
+        let chat = try makeChat()
+        chat.seed([anna], [message(1, in: anna)])
+        chat.open(anna)
+        for (acts, keys) in [(false, ["x", "enter"]), (true, ["x"])] {
+            XCTAssertEqual(keysHeld { chat.chat.endOpening($0, acts: acts) }, keys)
+            XCTAssertEqual(keysHeld {
+                (chat.chat.typingHold, chat.chat.opensWithAction) = ($0, acts)
+                chat.chat.page?.onEvent?("prepare", [])
+                XCTAssertTrue(chat.reach { chat.chat.typingHold == nil })
+            }, keys)
+        }
+    }
+
+    func testAnOpenChatUnderABoxTakesNoFocusAndNoHeldReturn() throws {
+        let chat = try makeChat()
+        chat.seed([anna], [message(1, in: anna)])
+        chat.open(anna)
+        let box = try LoomScreenController(.binary(Document(nodes: [Node(kind: .text)]).encoded()), environment: chat.context.chatEnvironment)
+        XCTAssertTrue(LoomScreens.present(LoomScreenModal(box), for: chat.window, style: .overlay.animated(false)))
+        defer { LoomDocumentModal.presented.forEach { $0.close() } }
+        let focus = chat.window.focusTarget
+        XCTAssertEqual(keysHeld { chat.chat.endOpening($0, acts: false) }, ["x"])
+        XCTAssertTrue(chat.window.focusTarget === focus)
+    }
+
     func testAHiddenChatEndsAtOnceWhenItIsLeftWithABoxOpen() throws {
         let chat = try makeChat()
         chat.seed([anna], [message(1, in: anna)])
