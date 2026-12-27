@@ -262,3 +262,14 @@ test "Return that reaches the window while a task has the focus walks on too" {
     expect(count(tasks) == 2)
     expect(state("pendingRewrite") == nil)
 }
+
+test "the empty row that Return adds does not block Send and is not sent" {
+    type("title", "Trip")
+    type("task.1", "Pack")
+    handle("submit", args: ["task.1"])
+    expect(count(tasks) == 2)
+    expect(state("button").enabled)
+    handle("primary")
+    handle("rewriteFinished", args: [nil])
+    expectCall("ui.publish", args: [["title": "Trip", "titleEntities": [], "tasks": [["text": "Pack", "entities": [], "taskId": nil]], "othersCanComplete": true, "othersCanAdd": true, "send": true]], count: 1)
+}
