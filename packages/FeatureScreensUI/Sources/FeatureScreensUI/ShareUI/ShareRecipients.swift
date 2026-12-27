@@ -166,7 +166,7 @@ extension ShareHost {
             let scope = peerId.map { "\(kind):\($0.toInt64())" } ?? ""
             let update: (Value) -> Void = { payload in
                 guard case var .record(fields) = payload else { emit(payload); return }
-                fields["scope"] = .string(scope); emit(.record(fields))
+                fields["scope"] = .string(scope); fields["query"] = .string(query); emit(.record(fields))
             }
             if kind == "forum", let peerId { return subscribeForumTopics(peerId: peerId, isMonoforum: mono, update: update) }
             if kind == "community", let peerId { return subscribeCommunityChats(peerId: peerId, update: update) }

@@ -64,7 +64,7 @@ final class SharePriceTests: OfflinePageTestCase {
         let stops = try ["", forum, direct].map { chat in
             let request = try XCTUnwrap(LoomReadRequest(.shareItems, ["", true, 0, chat.isEmpty ? "" : "forum", .string(chat), false, false]))
             return try XCTUnwrap(host.observe(request, call, backend) { update in
-                guard case let .record(fields) = update.value, case let .list(rows)? = fields["rows"] else { return }
+                guard case let .record(fields) = update.value, fields["query"] == .string(""), case let .list(rows)? = fields["rows"] else { return }
                 for case let .record(row) in rows {
                     if !chat.isEmpty { threads[chat, default: []].append(row["threadId"]?.asString ?? "") }
                     else if case let .string(id)? = row["peerId"], case let .int(price)? = row["paidStars"] { listed[id] = price }

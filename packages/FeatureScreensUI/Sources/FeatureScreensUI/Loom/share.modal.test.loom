@@ -357,3 +357,46 @@ test "sharing keeps its own recipients and adds no forward heading" {
     expect(!element("heading").exists)
     expect(count(where(shareCells(), "list", true)) == 0)
 }
+
+test "Return right after typing waits for the chats of the typed text" {
+    set(multipleSelection: false, isForward: true, destinations: [], query: "an", items: ["ready": true, "scope": "", "query": "an", "communityChildren": [:], "rows": [["kind": "peer", "threadId": "", "selectable": true, "separator": true, "countsTowardLimit": true, "id": "peer:1", "peerId": "1", "title": "Anna", "tokenTitle": "Anna"]]])
+    handle("searchChanged", args: ["bob"])
+    handle("returnPressed")
+    expectCall("share.selectRecipient", count: 0)
+    set(items: [...items, "query": "bob", "rows": [["kind": "peer", "threadId": "", "selectable": true, "separator": true, "countsTowardLimit": true, "id": "peer:2", "peerId": "2", "title": "Bob", "tokenTitle": "Bob"]]])
+    handle("change", args: ["items"])
+    handle("change", args: ["items"])
+    expectCall("share.selectRecipient", args: ["recipientDone", "2", "", "", [], "returnKey"], count: 1)
+}
+
+test "a waiting Return does not send from the comment and ends with another folder" {
+    set(multipleSelection: true, isForward: true, destinations: [], query: "", foldersData: ["ready": true, "folders": [["id": 0, "title": "All"], ["id": 1, "title": "Work"]]], tokens: [["id": "peer:3", "title": "Eve", "countsTowardLimit": true]], canConfirm: true, items: ["ready": true, "scope": "", "query": "", "communityChildren": [:], "rows": [["kind": "peer", "threadId": "", "selectable": true, "separator": true, "countsTowardLimit": true, "id": "peer:2", "peerId": "2", "title": "Bob", "tokenTitle": "Bob"]]])
+    handle("searchChanged", args: ["bob"])
+    handle("returnPressed")
+    focus("comment")
+    set(items: [...items, "query": "bob"])
+    handle("change", args: ["items"])
+    expect(!submitting)
+    focus("tokenField")
+    set(items: [...items, "query": ""])
+    handle("select", args: ["folders", 1])
+    set(items: [...items, "query": "bob"])
+    handle("change", args: ["items"])
+    expect(count(tokens) == 1)
+}
+
+test "a waiting Return ends with a changed text or another key" {
+    set(multipleSelection: false, isForward: true, destinations: [], query: "", items: ["ready": true, "scope": "", "query": "", "communityChildren": [:], "rows": [["kind": "peer", "threadId": "", "selectable": true, "separator": true, "countsTowardLimit": true, "id": "peer:2", "peerId": "2", "title": "Bob", "tokenTitle": "Bob"]]])
+    handle("searchChanged", args: ["bob"])
+    handle("returnPressed")
+    handle("searchChanged", args: ["bobb"])
+    handle("searchChanged", args: ["bob"])
+    set(items: [...items, "query": "bob"])
+    handle("change", args: ["items"])
+    handle("searchChanged", args: ["bo"])
+    handle("returnPressed")
+    handle("key", args: ["down"])
+    set(items: [...items, "query": "bo"])
+    handle("change", args: ["items"])
+    expectCall("share.selectRecipient", count: 0)
+}

@@ -74,12 +74,13 @@ state ready = false
 state highlighted = ""
 state highlightIndex = 0
 state sendsNow = false
+state awaited = nil
 
 state foldersData = ["ready": false, "folders": []] from share.folders()
 state defaultsData = ["ready": false, "selected": []] from share.defaults()
 state paneMotion = "forward"
 state shownFolder = 0
-state items = ["ready": false, "rows": [], "communityChildren": [:], "scope": ""] from share.items(usernames.searched(query), searchFocused, folderId, count(destinations) > 0 ? last(destinations).kind : "", count(destinations) > 0 ? last(destinations).peerId : "", count(destinations) > 0 ? last(destinations).monoforum : false, multipleSelection)
+state items = ["ready": false, "rows": [], "communityChildren": [:], "scope": "", "query": ""] from share.items(usernames.searched(query), searchFocused, folderId, count(destinations) > 0 ? last(destinations).kind : "", count(destinations) > 0 ? last(destinations).peerId : "", count(destinations) > 0 ? last(destinations).monoforum : false, multipleSelection)
 
 func showCaption() = multipleSelection && !blockCaptionView
 func rowStatus(row) = autoremove == nil ? row.status
@@ -127,6 +128,8 @@ func pastSeparator(rows, index, delta, current) {
 func highlightedRow() = highlighted == "" ? nil : first(listRows(), r => r.id == highlighted)
 func countsForLimit(list) = count(filter(list, t => t.countsTowardLimit))
 func paneScope() = items.scope ?? ""
+func listed() = paneScope() == (inDestination() ? last(destinations).kind + ":" + last(destinations).peerId : "")
+    && (filtersByTitle() || (items.query ?? usernames.searched(query)) == usernames.searched(query))
 func paneKey() = paneScope() + ":" + str(shownFolder)
 func paneTransition() = paneMotion == "back" ? "slideLeftFade/0.3/spring|slideRightFade/0.3/spring" : "slideRightFade/0.3/spring|slideLeftFade/0.3/spring"
 
@@ -144,6 +147,7 @@ on change(name) {
     if name == "items" && items.ready && shownFolder != folderId {
         shownFolder = folderId
     }
+    if name == "items" && awaited == query && focusedField != "comment" && listed() { emit("returnPressed") }
     if name == "defaultsData" && defaultsData.ready && !defaultsApplied {
         defaultsApplied = true
         if count(defaultsData.selected) > 0 {
@@ -171,6 +175,7 @@ on clearSearch() {
 }
 
 on cancelPending() {
+    awaited = nil
     submitting = false
     share.resetPending()
 }
@@ -209,6 +214,7 @@ on close() { emit("dismissTapped") }
 
 on select(id, index) {
     if id == "folders" && index >= 0 && index < count(foldersData.folders) {
+        awaited = nil
         paneMotion = index >= activeFolderIndex() ? "forward" : "back"
         folderId = foldersData.folders[index].id
     }
@@ -216,7 +222,10 @@ on select(id, index) {
 
 func applySearchQuery(value) {
     let next = trim(value ?? "")
-    if next != query { highlighted = "" }
+    if next != query {
+        highlighted = ""
+        awaited = nil
+    }
     query = next
 }
 
@@ -288,6 +297,7 @@ func selectPeerRow(row, forceMultiple, activation) {
 }
 
 on activateRow(rowId, activation) {
+    awaited = nil
     let row = findRow(rowId)
     if row != nil {
         if row.kind == "ai" {
@@ -387,6 +397,7 @@ on fieldKey(name, id, send) {
 }
 
 on key(name, modifiers, repeated) {
+    if name != "return" { awaited = nil }
     let height = viewportHeight - headerHeight() - (showCaption() ? 50 : 0) - (preview ? 104 : 0)
     let step = pickerStep(name, query != "" || searchText != "" || tokenText != "", height, recipientHeight)
     if name == "return" && focusedField == "tokenField" && (query != "" || highlightedRow() != nil || (canConfirm && (comment == "" || sendsNow))) {
@@ -417,11 +428,16 @@ on moveHighlight(delta) {
 }
 
 on returnPressed() {
+    awaited = nil
     if highlightedRow() != nil && !(focusedField == "comment" && count(tokens) > 0) {
         emit("activateRow", highlighted, "returnKey")
     } else if focusedField != "comment" && (query != "" || (count(tokens) == 0 && !alwaysEnableDone && isForward)) {
         let first = firstActionableRow()
-        if first != nil { emit("activateRow", first.id, "returnKey") }
+        if !listed() {
+            awaited = query
+        } else if first != nil {
+            emit("activateRow", first.id, "returnKey")
+        }
     } else if count(tokens) > 0 || alwaysEnableDone {
         emit("doSubmit", "normal", 0, "returnKey")
     }
