@@ -68,6 +68,30 @@ test "a bot processes the join requests only after the question is answered" {
     expect(joinRequestsOn())
 }
 
+test "a refused join requests switch goes back and says so" {
+    set(peerId: "100", adminId: "77", info: ["kind": "supergroup", "guardBot": false, "admin": ["id": "77", "title": "Helper", "bot": true, "guardBot": true]])
+    handle("approveMembers")
+    expectCall("channelAdmin.joinRequests", args: ["100", "77", "joinRequestsSaved", true], count: 1)
+    handle("joinRequestsSaved", args: ["failed"])
+    expect(!joinRequestsOn())
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+}
+
+test "a refused admin change in a basic group says so and can be tried again" {
+    set(peerId: "100", adminId: "77", info: ["kind": "group", "creator": true, "mask": ["changeInfo", "addAdmins"], "admin": ["id": "77", "guardBot": false, "bot": false, "me": false]], participant: ["kind": "none", "admin": false])
+    handle("change", args: ["info"])
+    handle("primary")
+    handle("saved", args: ["failed"])
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+    handle("primary")
+    expectCall("channelAdmin.addGroupAdmin", count: 2)
+    set(updating: true)
+    handle("dismissed", args: ["failed"])
+    expect(!updating)
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 2)
+    expectCall("ui.done", count: 0)
+}
+
 test "dismissing an admin waits for the answer" {
     set(info: ["kind": "supergroup", "creator": true, "guardBot": false, "mine": ["changeInfo", "addAdmins"], "mask": ["changeInfo", "addAdmins"], "admin": ["id": "77", "guardBot": false, "bot": false]], participant: ["kind": "member", "admin": true, "rights": ["changeInfo"], "editable": true], rank: "", updating: false, busy: "")
     expect(canDismiss())

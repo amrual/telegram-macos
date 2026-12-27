@@ -17,6 +17,16 @@ test "archive hides installed packs and removes once after confirmation" {
     expectCall("stickers.removeArchived", count: 1)
 }
 
+test "a pack that can't be deleted stays in the archive and says so" {
+    scenario("refused")
+    set(archive: [["id": "19", "shortName": "cats"]], removingIds: [:])
+    handle("removePack", args: ["19"])
+    handle("removeConfirmed")
+    expect(count(data.items) == 1 && data.items[0].id == "19")
+    expect(!(removingIds["19"] ?? false))
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+}
+
 test "a pack archived again after a confirmed removal is available again" {
     set(archive: [["id": "19", "shortName": "cats"], ["id": "27"]])
     handle("change", args: ["archive"])
