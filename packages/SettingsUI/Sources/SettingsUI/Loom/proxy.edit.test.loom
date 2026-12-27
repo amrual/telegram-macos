@@ -91,3 +91,22 @@ test "a new address counts as unsaved until it is put back" {
     set(port: "8443")
     expect(hasDraft())
 }
+
+test "Tab goes to the next field and Shift+Tab to the one before" {
+    set(kind: "socks5")
+    handle("fieldKey", args: ["tab", "username", false])
+    handle("key", args: ["tab", ["shift"]])
+    expectCall("ui.focus", args: ["port"], count: 1)
+    handle("fieldKey", args: ["tab", "username", false])
+    handle("key", args: ["tab", []])
+    expectCall("ui.focus", args: ["password"], count: 1)
+    handle("fieldKey", args: ["tab", "host", false])
+    handle("key", args: ["tab", ["shift"]])
+    expectCall("ui.focus", args: ["password"], count: 2)
+    set(kind: "mtp")
+    handle("fieldKey", args: ["tab", "secret", false])
+    handle("key", args: ["tab", []])
+    expectCall("ui.focus", args: ["host"], count: 1)
+    handle("key", args: ["tab", ["shift"]])
+    expectCall("ui.focus", args: ["host"], count: 2)
+}

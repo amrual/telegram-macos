@@ -36,6 +36,7 @@ state username = nil
 state hasPassword = false
 state secretLength = 0
 state edits = 0
+state tabFrom = ""
 state opened = nil
 state unsaved = false from ui.unsaved(hasDraft())
 state preview = ["qr": ""] from proxy.preview(kind, host, port, username, hasPassword, edits)
@@ -58,16 +59,21 @@ on appear() {
         if kind == "web" && !measureButtons { socketPort = port }
     }
 }
-on key(name) {
-    if name == "tab" { ui.focus("host") } else { ui.pass() }
+on key(name, modifiers) {
+    if name == "tab" {
+        let fields = proxyFields()
+        let current = findIndex(fields, field => field == tabFrom)
+        tabFrom = ""
+        let step = contains(modifiers ?? [], "shift") ? count(fields) - 1 : 1
+        ui.focus(current < 0 ? "host" : fields[(current + step) % count(fields)])
+    } else {
+        ui.pass()
+    }
 }
 
 on fieldKey(name, id, send) {
-    if name == "tab" {
-        let fields = proxyFields()
-        let current = findIndex(fields, field => field == id)
-        ui.focus(fields[(current + 1) % count(fields)])
-    } else if measureButtons && name == "delete" && id == "port" && port == "" {
+    if name == "tab" { tabFrom = id }
+    if measureButtons && name == "delete" && id == "port" && port == "" {
         ui.focus("host")
     } else {
         ui.pass()
