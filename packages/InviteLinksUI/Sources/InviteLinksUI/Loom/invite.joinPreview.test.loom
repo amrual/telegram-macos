@@ -100,3 +100,11 @@ test "a loading preview does not submit a join" {
     expectCall("ui.done", count: 0)
     expect(state("phase") == "preview")
 }
+
+test "a channel invite counts subscribers and a group invite counts members" {
+    set(preview: ["avatar": "peer:4294967296", "title": "News", "count": 10])
+    expect(element("group").text == "News 10 members")
+    set(channel: true)
+    set(broadcast: true)
+    expect(element("group").text == "News 10 subscribers")
+}
