@@ -142,6 +142,19 @@ extension ChatHistoryMediaModeTests {
         XCTAssertEqual(chat.state.interfaceState.editState?.editMedia, .update(.standalone(media: photo)))
     }
 
+    func testLeavingAnEditWithChangedMediaAsksFirst() throws {
+        let (chat, requests) = try openEditing(), interaction = chat.chat.chatInteraction
+        for (index, change) in ([{ $0.withUpdatedMedia(photo) }, { $0.withUpdatedInvertMedia(true) }, { $0.withUpdatedMedia(photo).withUpdated(state: .init(inputText: "")) }] as [(ChatEditState) -> ChatEditState]).enumerated() {
+            interaction.cancelEditing(true)
+            chat.begin(60)
+            interaction.update { $0.updatedInterfaceState { $0.updatedEditState { $0.map(change) } } }
+            interaction.cancelEditing()
+            chat.begin(59)
+            XCTAssertEqual(chat.state.interfaceState.editState?.message.id.id, 60, "\(index)")
+            XCTAssertEqual(requests.alerts, index * 2 + 2, "\(index)")
+        }
+    }
+
     func testRefusedEditOfADeletedMessageSaysSoAndClosesLikeAnyEditOfIt() throws {
         let (chat, requests) = try openEditing()
         chat.submit(60, "typed for ten minutes", to: requests)

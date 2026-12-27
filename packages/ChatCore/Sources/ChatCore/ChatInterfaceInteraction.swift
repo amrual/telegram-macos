@@ -1208,7 +1208,7 @@ public final class ChatInteraction {
                     self.update({$0.updatedInterfaceState({$0.updatedEditState({$0?.withUpdatedLoadingState(.none)})})})
                     return
                 default:
-                    if oldState.inputState.inputText != editState.inputState.inputText, !editState.inputState.inputText.isEmpty {
+                    if editState.hasMediaChanges || oldState.inputState.inputText != editState.inputState.inputText && !editState.inputState.inputText.isEmpty {
                         let spec = ChatPresentationDocument.actions.record("editCancel")
                         LoomAppUI.ask(spec?["text"]?.asString ?? "", ok: spec?["ok"]?.asString, cancel: spec?["cancel"]?.asString, for: context.window) { [weak self] answer in
                             guard answer.ok else { return }
