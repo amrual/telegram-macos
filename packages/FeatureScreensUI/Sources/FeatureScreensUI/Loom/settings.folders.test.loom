@@ -49,3 +49,14 @@ test "recommended folders stay while the account has room for a folder" {
 test "the introduction keeps its distance from the next section in the compact layout" {
     expect(!compactIntro() || element("intro").frame.y + element("intro").frame.height - element("introText").frame.y - element("introText").frame.height == 22)
 }
+
+test "a double click on a recommended folder adds it once" {
+    scenario("suggested")
+    tap("recommended.0")
+    tap("recommended.0")
+    expectCall("folders.addRecommended", args: [0], count: 1)
+    set(data: [...state("data"), "suggested": [["index": 0, "title": "Personal", "text": ""]]])
+    handle("change", args: ["data"])
+    tap("recommended.0")
+    expectCall("folders.addRecommended", args: [0], count: 2)
+}

@@ -19,6 +19,7 @@ state data = ["ready": false, "sidebar": false, "showTags": false, "filters": []
 state appearance = "default" from settings.get("app.folder_tabs")
 state limits = nil from account.limits()
 state removing = ""
+state adding = false
 state viewportWidth = 360
 
 func hasRoom() = folderCount() < (limits.current.folders ?? 0)
@@ -79,7 +80,13 @@ on toggle(id) {
         if limits.premium ?? false { folders.setTags(!data.showTags) } else { ui.toast(l10n("ChatList.Folder.PremiumAlert"), nil, ["button": l10n("Alert.LearnMore"), "event": "tagsPremium"]) }
     }
 }
-on recommended(index) { folders.addRecommended(index) }
+on recommended(index) {
+    if !adding {
+        adding = true
+        folders.addRecommended(index)
+    }
+}
+on change(slot) { if slot == "data" { adding = false } }
 on tagsPremium() { folders.tagsPremium() }
 
 component FolderSkeletonRow(titleWidth, last, index) {

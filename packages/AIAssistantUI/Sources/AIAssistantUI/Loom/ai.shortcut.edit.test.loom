@@ -68,6 +68,27 @@ test "pinned shortcut preserves the saved visibility and emoji reference" {
     expect(state("iconFileId") == 88)
 }
 
+test "Return pressed twice saves a new shortcut once" {
+    set(name: "Digest", script: "ask: Digest")
+    handle("submit", args: ["title"])
+    handle("submit", args: ["title"])
+    expectCall("ai.saveShortcut", count: 1)
+    handle("saved", args: [""])
+    expectCall("ui.done", count: 1)
+    handle("submit", args: ["title"])
+    expectCall("ai.saveShortcut", count: 1)
+}
+
+test "a shortcut that was refused can be saved again" {
+    set(name: "Digest", script: "ask: Digest")
+    handle("primary")
+    handle("saved", args: ["Unknown step"])
+    expect(state("error") == "Unknown step")
+    handle("primary")
+    expectCall("ai.saveShortcut", count: 2)
+    expectCall("ui.done", count: 0)
+}
+
 test "generate writes only with a description, delete confirms" {
     tap("generate")
     expectCall("ai.writeShortcut", count: 0)

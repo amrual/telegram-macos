@@ -37,6 +37,7 @@ state hasPassword = false
 state secretLength = 0
 state edits = 0
 state opened = nil
+state saved = nil
 state unsaved = false from ui.unsaved(hasDraft())
 state preview = ["qr": ""] from proxy.preview(kind, host, port, username, hasPassword, edits)
 
@@ -126,14 +127,20 @@ func validateProxy(r, share) {
                 sharing = true
                 scroll.to("proxyForm", "bottom", !reduceMotion)
             } else if kind == "web" && r.changed {
-                ui.confirm("saveWeb", l10n("ProxySettings.Web.Warning.Title"), l10n("ProxySettings.Web.Warning.Text"), l10n("ProxySettings.Web.Warning.Enable"))
+                ui.confirm("save", l10n("ProxySettings.Web.Warning.Title"), l10n("ProxySettings.Web.Warning.Text"), l10n("ProxySettings.Web.Warning.Enable"))
             } else {
-                proxy.save(kind, host, port, username, hasPassword)
+                emit("save")
             }
         }
     }
 }
-on saveWeb() { proxy.save(kind, host, port, username, hasPassword) }
+on save() {
+    let draft = [fields(), hasPassword, edits]
+    if draft != saved {
+        saved = draft
+        proxy.save(kind, host, port, username, hasPassword)
+    }
+}
 on saved() { navigate.back() }
 
 on select(id) {

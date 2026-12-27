@@ -24,6 +24,7 @@ state showInChat = nil
 state canDelete = false
 state canPickEmoji = false
 state opened = nil
+state saving = nil
 state unsaved = false from ui.unsaved(hasDraft())
 
 func scriptProblemText(problem) = problem.line != nil ? l10n("AIShortcut.Line_other", problem.line, problem.message) : problem
@@ -43,10 +44,19 @@ on input(id, text) {
 on submit(id) {
     if id == "describe" { emit("write") } else { emit("primary") }
 }
-on primary() { ai.saveShortcut("saved", original.json, name, icon, iconFileId, script, shownInChat()) }
+on primary() {
+    if saving != fields() {
+        saving = fields()
+        ai.saveShortcut("saved", original.json, name, icon, iconFileId, script, shownInChat())
+    }
+}
 on saved(problem) {
     let message = scriptProblemText(problem)
-    if message == "" { ui.done() } else { error = message; ui.shake("script") }
+    if message == "" { ui.done() } else {
+        saving = nil
+        error = message
+        ui.shake("script")
+    }
 }
 on emoji(text, fileId) { icon = text; pickedIcon = text; iconFileId = fileId }
 on write() {

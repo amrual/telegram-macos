@@ -91,3 +91,25 @@ test "a new address counts as unsaved until it is put back" {
     set(port: "8443")
     expect(hasDraft())
 }
+
+test "Done pressed twice saves the proxy once" {
+    set(kind: "socks5", host: "proxy.example", port: "1080")
+    handle("done")
+    handle("done")
+    handle("checked", args: [["kind": "socks5", "host": "proxy.example", "port": 1080]])
+    handle("checked", args: [["kind": "socks5", "host": "proxy.example", "port": 1080]])
+    expectCall("proxy.save", count: 1)
+    handle("input", args: ["port", "1081"])
+    handle("checked", args: [["kind": "socks5", "host": "proxy.example", "port": 1081]])
+    expectCall("proxy.save", count: 2)
+}
+
+test "a changed Web proxy is saved once after the question" {
+    set(kind: "web", host: "proxy.example", port: "443")
+    handle("checked", args: [["kind": "web", "host": "proxy.example", "port": 443, "addressParsed": true, "secretParsed": true, "convertedAddressValid": true, "convertedSecretValid": true, "changed": true]])
+    expectCall("proxy.save", count: 0)
+    expectCall("ui.confirm", count: 1)
+    handle("save")
+    handle("save")
+    expectCall("proxy.save", count: 1)
+}
