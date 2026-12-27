@@ -1,0 +1,150 @@
+name: Windows app package
+
+on:
+  push:
+    branches: [ci-windows-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TELEGRAM_REF: 73d1165c1fd6244a6f2bce8eee87cff4b8bc5013
+  PYTHONUTF8: "1"
+  JOBS: "4"
+
+defaults:
+  run:
+    shell: pwsh
+    working-directory: C:\
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 355
+    steps:
+      - name: Tools
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 1
+          Add-MpPreference -ExclusionPath C:\w -ErrorAction Continue
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+          git config --global core.symlinks true
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          $setup = "$env:RUNNER_TEMP\swift.exe"
+          curl.exe -fsSL --retry 5 -o $setup https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'EAD2FD8269437D2FBB993F076F05D04824A93B685F0D290D0CEDF4C35A51A525') { throw 'Swift installer hash differs' }
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList '/quiet /norestart OptionsInstallAssertsToolchain=0 OptionsInstallNoAssertsToolchain=1'
+          if ($p.ExitCode -notin 0, 3010) { throw "Swift installer exit $($p.ExitCode)" }
+          Remove-Item $setup
+          choco install nasm make --no-progress -y
+          python -m pip install --quiet meson ninja
+          rustup default stable
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          $now = $env:Path -split ';' | Where-Object { $_ -notmatch 'Strawberry|mingw|msys' }
+          $path = @("$env:ProgramFiles\NASM") + $user + $now | Where-Object { $_ } | Select-Object -Unique
+          "Path=$($path -join ';')" >> $env:GITHUB_ENV
+          "SDKROOT=$([Environment]::GetEnvironmentVariable('SDKROOT', 'User'))" >> $env:GITHUB_ENV
+
+      - name: Sources
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($tool in 'swift', 'swiftc', 'clang', 'cmake', 'ninja', 'meson', 'nasm', 'make', 'cargo') { "$tool -> $((Get-Command $tool).Source)" }
+          swift --version
+          rustc --version
+          git clone -q --filter=blob:none https://github.com/TelegramMessenger/telegram-macos.git C:\w\s
+          git -C C:\w\s checkout -q --detach $env:TELEGRAM_REF
+          Set-Location C:\w\s
+          git submodule update --init --depth 1 -- packages/Loom third-party/widget-sandbox submodules/tlottie submodules/tinyasr submodules/libprisma
+          git submodule update --init --depth 1 --recursive -- submodules/tg_owt submodules/tgcalls
+          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          git -C submodules/telegram-ios submodule update --init --depth 1 -- third-party/mtproto-engine third-party/td/td
+          $ios = git -C submodules/telegram-ios rev-parse --short=12 HEAD
+          $loom = git -C packages/Loom rev-parse --short=9 HEAD
+          $calls = @(git rev-parse HEAD:submodules/tg_owt HEAD:submodules/tgcalls HEAD:core-xprojects) -join '-'
+          $engine = git rev-parse --short=12 HEAD:tools/engine
+          $short = $env:TELEGRAM_REF.Substring(0, 9)
+          "telegram-macos $short, Loom $loom, telegram-ios $ios" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "SHORT=$short" >> $env:GITHUB_ENV
+          "CALLS_KEY=$ios-$calls" >> $env:GITHUB_ENV
+          "ENGINE_KEY=$ios-$engine" >> $env:GITHUB_ENV
+          Get-PSDrive C | Format-Table Used, Free
+
+      - name: Restore native libraries
+        id: libs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            C:\w\s\core-xprojects\calls\build
+            C:\w\s\core-xprojects\ffmpeg\build
+          key: winapp-libs-${{ env.CALLS_KEY }}
+          restore-keys: winapp-libs-
+
+      - name: Restore engine
+        id: engine
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: C:\w\e
+          key: winapp-engine-${{ env.ENGINE_KEY }}
+          restore-keys: winapp-engine-
+
+      - name: Call library and FFmpeg
+        timeout-minutes: 150
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location C:\w\s
+          python -B core-xprojects/calls/calls_windows.py C:\w\s\core-xprojects\calls\build --jobs $env:JOBS --arch x64
+          python -B core-xprojects/ffmpeg/ffmpeg_windows.py C:\w\s\core-xprojects\ffmpeg\build\x64 --jobs $env:JOBS --arch x64
+
+      - name: Save native libraries
+        if: steps.libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            C:\w\s\core-xprojects\calls\build
+            C:\w\s\core-xprojects\ffmpeg\build
+          key: winapp-libs-${{ env.CALLS_KEY }}
+
+      - name: Package with the sample account
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location C:\w\s
+          $build = 'packages\TelegramHost\build.py'
+          $text = Get-Content $build -Raw
+          if (-not $text.Contains('if options.sample_account:')) { throw 'build.py changed: no sample account switch' }
+          $text.Replace('if options.sample_account:', 'if True:') | Set-Content $build -NoNewline
+          $env:TELEGRAM_ENGINE = 'C:\w\e'
+          $bin = Split-Path (Get-Command swift).Source
+          if (Test-Path "$bin\swiftCore.dll") { Rename-Item "$bin\swiftCore.dll" 'swiftCore.dll.off' }
+          $out = "C:\w\out\Telegram-windows-release-$env:SHORT"
+          New-Item -ItemType Directory -Force C:\w\out | Out-Null
+          $started = Get-Date
+          python -B tools/package-app/package.py --tree packages/TelegramHost --configuration release --jobs $env:JOBS $out
+          $code = $LASTEXITCODE
+          "package exit $code after $([int]((Get-Date) - $started).TotalMinutes) min" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          Get-PSDrive C | Format-Table Used, Free
+          exit $code
+
+      - name: Save engine
+        if: always() && steps.engine.outcome == 'success' && steps.engine.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: C:\w\e
+          key: winapp-engine-${{ env.ENGINE_KEY }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Telegram-windows-release-${{ env.SHORT }}
+          path: C:\w\out\Telegram-windows-release-${{ env.SHORT }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
