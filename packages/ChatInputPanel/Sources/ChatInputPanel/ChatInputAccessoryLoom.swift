@@ -190,8 +190,9 @@ final class ChatInputAccessoryResolution {
                     }
                 case "forward.another" where another:
                     let context = chatInteraction.interactionContext
-                    LoomScreens.present("share.modal", context: context, state: ["emptyOnClose": true], native: ["forward": interface.forwardMessages])
-                    delay(0.15, closure: clear)
+                    let ids = interface.forwardMessageIds, options = chatInteraction.presentation.interfaceState.forwardOptions
+                    let forwarded: (Bool) -> Void = { taken in update { taken ? $0.withoutForwardMessages() : $0.withUpdatedForwardMessageIds(ids, options: options) } }
+                    LoomScreens.present("share.modal", context: context, native: ["forward": interface.forwardMessages, "forwardOptions": options, "forwarded": forwarded])
                 default: break
                 }
             }
