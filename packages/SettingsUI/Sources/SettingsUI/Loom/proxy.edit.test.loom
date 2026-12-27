@@ -125,3 +125,14 @@ test "Return on a form with a gap puts the cursor where something is missing" {
     handle("checked", args: [["host": "", "port": "1080", "kind": "socks5", "passwordEmpty": true]])
     expectCall("ui.focus", args: ["host"])
 }
+
+test "Return goes to the next field in both looks" {
+    set(measureButtons: false, kind: "socks5", host: "proxy.example.com", port: "")
+    handle("submit", args: ["host"])
+    expectCall("ui.focus", args: ["port"])
+    set(port: "1080")
+    handle("submit", args: ["port"])
+    expectCall("ui.focus", args: ["username"])
+    handle("submit", args: ["username"])
+    expectCall("ui.focus", args: ["password"])
+}
