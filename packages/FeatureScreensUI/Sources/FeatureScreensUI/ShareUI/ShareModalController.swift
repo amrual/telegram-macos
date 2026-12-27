@@ -227,7 +227,7 @@ final class ShareHost: LoomBoundLibrary, LoomPageBackend {
 
     private func selectRecipient(_ pid: PeerId, threadId: Int64?, comment state: ChatTextInputState, activation: String, prices: [PeerId: StarsAmount], balance: Int64?, reply: @escaping (String) -> Void) {
         guard !pickerClosed else { reply("cancelled"); return }
-        share.withoutSound = false; share.scheduleDate = nil; share.scheduleRepeatPeriod = nil
+        share.withoutSound = false; share.scheduleDate = nil; share.scheduleRepeatPeriod = nil; (share as? ForwardMessagesObject)?.picked = false
         let act = Self.activations[activation]
         let actionOrigin = shareAnalyticsContext(context, inherited: origin, restricting: [pid])
         runRecipientAction(origin: actionOrigin, request: { [weak self] () -> Signal<PerformOutcome, String> in
@@ -249,6 +249,7 @@ final class ShareHost: LoomBoundLibrary, LoomPageBackend {
         let act = Self.activations[activation]
         share.threadIds.merge(threadIds) { $1 }
         share.withoutSound = (mode == "silent")
+        (share as? ForwardMessagesObject)?.picked = true
         share.scheduleDate = (mode == "schedule" && scheduleTimestamp > 0) ? Date(timeIntervalSince1970: TimeInterval(scheduleTimestamp)) : nil
         share.scheduleRepeatPeriod = share.scheduleDate == nil ? nil : scheduleRepeatPeriod
         var submitOrigin = shareAnalyticsContext(context, inherited: origin, restricting: ids)

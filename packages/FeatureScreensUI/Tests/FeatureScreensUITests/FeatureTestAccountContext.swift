@@ -20,6 +20,7 @@ final class FeatureTestAccountContext: TestAccountContext, SharedAudioPlayer {
     private lazy var testEngine = TelegramEngine(account: offline)
     private lazy var stars = testEngine.payments.peerStarsContext()
     private lazy var testWindow = FeatureTestWindow(CGSize(width: 400, height: 300))
+    private lazy var pages = LoomNavigationHost(LoomScreenHost(frame: CGRect(x: 0, y: 0, width: 400, height: 300)), testWindow); override var bindings: AccountContextBindings { AccountContextBindings(rootNavigation: { [pages] in pages }) }
     override var sharedContext: FeatureTestAccountContext { self }
     override var hostWindow: PlatformWindow { testWindow }
     override var account: Account { offline }

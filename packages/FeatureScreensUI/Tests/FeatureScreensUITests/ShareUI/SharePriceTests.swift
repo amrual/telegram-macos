@@ -84,6 +84,25 @@ final class SharePriceTests: OfflinePageTestCase {
         XCTAssertEqual(threads, [forum: ["4", "3", "2"], direct: ["23", "22", "21"]], "the newest first")
     }
 
+    func testSendWithOneChatPickedSendsTheCommentAndForwardPastTheComposer() throws {
+        let group = testChannel(16, broadcast: false, flags: [.isCreator, .isForum]), source = MessageId(peerId: testUser(1).id, namespace: Namespaces.Message.Cloud, id: 1), openTopic = ShareUIHooks.openForumTopic, chat = String(group.id.toInt64())
+        var message: Message?, staged = false, replied = false, read = false, sent: [Message] = []
+        try open { transaction in
+            transaction.updatePeersInternal([testUser(1), group], update: { _, updated in updated })
+            _ = transaction.addMessages([StoreMessage(id: source, customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: 1, flags: [], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: source.peerId, text: "old", attributes: [], media: [])], location: .Random)
+            message = transaction.getMessage(source)
+        }
+        defer { ShareUIHooks.openForumTopic = openTopic }
+        ShareUIHooks.openForumTopic = { _, _, _, _, _, _ in staged = true; return .single(true) }
+        let host = ShareHost(share: ForwardMessagesObject(context, messages: [try XCTUnwrap(message)]), presentation: nil, origin: shareAnalyticsContext(context), completion: nil, resultCompletion: nil, forwardJourney: nil, shareJourney: nil)
+        XCTAssertTrue(host.perform(try XCTUnwrap(LoomActionRequest(.shareSubmit, [.string("done"), .list([.string(chat)]), .record([chat: .string("7")]), .string("new"), .list([]), .string("send"), .int(0), .string("sendButton")])), LoomCall { _, _ in replied = true }, backend))
+        try wait { replied }
+        _ = context.engine.account.postbox.transaction { $0.withAllMessages(peerId: group.id, namespace: Namespaces.Message.Local) { sent.append($0); return true } }.start(completed: { read = true })
+        try wait { read }
+        XCTAssertFalse(staged, "the composer and its draft are left alone")
+        XCTAssertEqual(sent.sorted { $0.id < $1.id }.map { "\($0.text) in \($0.threadId ?? 0) replying \($0.attributes.compactMap { ($0 as? ReplyMessageAttribute)?.messageId.id })" }, ["new in 7 replying [7]", "old in 7 replying []"])
+    }
+
     func testAnotherSourceLanguageTranslatesAgain() throws {
         try open()
         let host = try XCTUnwrap(TranslateHost(.init(account: context, state: ["text": "text", "toLang": "en"])))
