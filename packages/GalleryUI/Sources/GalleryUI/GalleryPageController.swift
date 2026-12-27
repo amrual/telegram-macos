@@ -236,7 +236,7 @@ public final class GalleryPageController: PageStripSource {
 
         var dragged: CGPoint?
         window.set(.mouseUp, with: self, priority: .low) { [weak self] event in
-            guard let self, !LoomModals.has(in: self.window) else { return .rejected }
+            guard let self, !self.isFullScreen, !LoomModals.has(in: self.window) else { return .rejected }
             if self.awaitingPress { return .invoked }
             if self.finishLivePhotoHold() { dragged = nil; return .invoked }
             guard let view = self.selectedMagnifyView else { return .rejected }
@@ -331,7 +331,7 @@ public final class GalleryPageController: PageStripSource {
         }
 
         window.set(.rightMouseDown, with: self, priority: .low) { [weak self] event in
-            guard let page = self?.selectedMagnifyView, page.opensMenu(at: event.locationInWindow) else { return .invokeNext }
+            guard let self, !self.isFullScreen, let page = self.selectedMagnifyView, page.opensMenu(at: event.locationInWindow) else { return .invokeNext }
             interactions.showContextMenu(event, page.view)
             return .invoked
         }
@@ -386,7 +386,7 @@ public final class GalleryPageController: PageStripSource {
     }
 
     public var isFullScreen: Bool {
-        selectedMagnifyView?.contentView.hostWindow.map { $0 !== window } ?? false
+        (selectedItem as? MGalleryVideoItem)?.isFullscreen == true
     }
 
     public func toggleFullScreen() { selectedItem?.toggleFullScreen() }
@@ -453,7 +453,7 @@ public final class GalleryPageController: PageStripSource {
 
     private func movePage(backward: Bool) {
         guard !lockedTransition, !controller.arrangedObjects.isEmpty,
-              (selectedItem as? MGalleryVideoItem)?.isFullscreen != true else { return }
+              !isFullScreen else { return }
         if backward ? controller.selectedIndex <= 0 : controller.selectedIndex >= controller.arrangedObjects.count - 1 {
             boundaryReached?(backward)
         }
@@ -468,7 +468,7 @@ public final class GalleryPageController: PageStripSource {
     public func zoomOut() { selectedMagnifyView?.view.zoomOut() }
 
     private func gotoLastItem() {
-        guard !lockedTransition, (selectedItem as? MGalleryVideoItem)?.isFullscreen != true else { return }
+        guard !lockedTransition, !isFullScreen else { return }
         let item = item(at: controller.arrangedObjects.count - 1)
         item.request()
         if let index = items.firstIndex(where: { $0 === item }) { set(index: index, animated: true) }

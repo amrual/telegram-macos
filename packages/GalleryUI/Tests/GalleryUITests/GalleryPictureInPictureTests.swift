@@ -133,5 +133,23 @@ final class GalleryPictureInPictureTests: XCTestCase {
             XCTAssertEqual(steps, isCalled ? ["vanish", "call", "leave"] : ["vanish", "leave"])
         }
     }
+    #else
+    func testAFilmInFullScreenStaysInTheWindowOfItsViewer() throws {
+        GalleryHooks.install()
+        let screen = try XCTUnwrap(Platform.current.screens.main), place = CGRect(x: 40, y: 30, width: 320, height: 180)
+        let viewer = Hosts.current.galleryWindow(CGRect(origin: .zero, size: screen.frame.size), title: "", on: screen), page = LoomHostView(frame: place)
+        defer { viewer.orderOut(nil) }
+        let content = try XCTUnwrap(viewer.contentHost), video = SVideoController(context: TestAccountContext(), reference: .standalone(media: film), message: nil)
+        content.attachSlot(page, below: nil)
+        page.addSubview(video.view)
+        video.view.frame = place
+        for isFullscreen in [true, false, true, false] {
+            video.toggleFullScreen()
+            XCTAssertEqual(video.isFullscreen, isFullscreen)
+            XCTAssertTrue(video.view.hostWindow === viewer)
+            XCTAssertTrue(video.view.parentHost === (isFullscreen ? content : page))
+            XCTAssertEqual(video.view.frame, isFullscreen ? content.bounds : place)
+        }
+    }
     #endif
 }
