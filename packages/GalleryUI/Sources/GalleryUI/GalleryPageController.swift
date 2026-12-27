@@ -144,7 +144,6 @@ final class GMagnifyView: HostedPage {
         let point = view.convert(window.pointerLocation, from: nil)
         navigation.update(pointerX: point.x, width: view.frame.width, hasPrev: hasPrev, hasNext: hasNext, animated: animated)
     }
-
 }
 
 enum GalleryControlsOverlayLayout {
@@ -780,6 +779,7 @@ public final class GalleryPageController: PageStripSource {
         })
     }
 
+    var area: ((AnyHashable, LoomPlatformView) -> Void)?
     private func morphScreen(context: any AccountContextProtocol) -> LoomEmbeddedScreen? {
         if let morph { return morph }
         guard let environment = (context as? LoomUIContextProviding)?.loomUI,
@@ -794,9 +794,9 @@ public final class GalleryPageController: PageStripSource {
         .record(["x": .double(Double(rect.minX)), "y": .double(Double(rect.minY)), "w": .double(Double(rect.width)), "h": .double(Double(rect.height))])
     }
 
-    static func flight(in host: LoomPlatformView, from oldRect: CGRect, to newRect: CGRect, opening: Bool) -> (run: [Value], copy: CGRect) {
+    static func flight(in host: LoomPlatformView, from oldRect: CGRect, to newRect: CGRect, opening: Bool, area: CGRect? = nil) -> (run: [Value], copy: CGRect) {
         let source = host.measuredFromBottom(oldRect), target = host.measuredFromBottom(newRect)
-        return ([morphRect(source), morphRect(target), .bool(opening)], host.measuredFromBottom(CGRect(origin: source.origin, size: opening ? source.size : target.size)))
+        return ([morphRect(source), morphRect(target), .bool(opening), morphRect(host.measuredFromBottom(area ?? host.bounds))], host.measuredFromBottom(CGRect(origin: source.origin, size: opening ? source.size : target.size)))
     }
 
     private func animate(oldRect: CGRect, newRect: CGRect, opening: Bool, context: any AccountContextProtocol, contents: GPreviewValue, copy copyView: LoomPlatformView, completion: @escaping () -> Void) {
@@ -806,7 +806,9 @@ public final class GalleryPageController: PageStripSource {
         newView.wantsLayer = true
         newView.layer?.contents = contents.image?.cgImage
 
-        let flight = Self.flight(in: view, from: oldRect, to: newRect, opening: opening)
+        copyView.frame = view.bounds
+        if let id = selectedItem?.stableId { area?(id, copyView) }
+        let flight = Self.flight(in: view, from: oldRect, to: newRect, opening: opening, area: copyView.frame)
         copyView.frame = flight.copy
         copyView.wantsLayer = true
         view.addSubview(newView)

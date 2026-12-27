@@ -204,8 +204,7 @@ public final class ChatHeaderBubblesView: InteractionContentViewProtocol {
         }
         return nil
     }
-    public func interactionControllerDidFinishAnimation(interactive _: Bool, for stableId: AnyHashable) {
-    }
+    public func interactionControllerDidFinishAnimation(interactive _: Bool, for stableId: AnyHashable) {}
 
     private var peerView: PeerView?
     private var story: PeerExpiringStoryListContext.State?

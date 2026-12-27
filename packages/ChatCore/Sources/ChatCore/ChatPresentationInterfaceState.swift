@@ -744,10 +744,7 @@ public final class ChatPresentationInterfaceState: Equatable {
     }
 
     public var canScheduleWhenOnline: Bool {
-        if case .present? = presence?.status {
-            return true
-        }
-        return false
+        if case .present? = presence?.status { true } else { false }
     }
 
     private var sendingBatch: ChatSendingBatch {

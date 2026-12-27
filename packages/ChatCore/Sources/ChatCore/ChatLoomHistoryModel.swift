@@ -381,7 +381,6 @@ public final class ChatLoomHistoryModel: HostedRowOwner, InteractionContentViewP
         return max(ceil(h), 1)
     }
 
-
     private var rows: (offsets: [CGFloat], heights: [CGFloat], total: CGFloat) {
         if let geometry { return geometry }
         var offsets: [CGFloat] = []
@@ -784,7 +783,6 @@ public final class ChatLoomHistoryModel: HostedRowOwner, InteractionContentViewP
         let key = positionBridge.key(list[row])
         submitEngine(positionBridge.makeIntent(.reveal(key, animated: false)))
     }
-
 
     private var motionRange: NSRange {
         visibleRows(frame.height)
@@ -1337,7 +1335,6 @@ public final class ChatLoomHistoryModel: HostedRowOwner, InteractionContentViewP
         attempt(0)
     }
 
-
     func containerDidMoveToWindow() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -1409,6 +1406,11 @@ public final class ChatLoomHistoryModel: HostedRowOwner, InteractionContentViewP
     }
 
     public func interactionControllerDidFinishAnimation(interactive _: Bool, for stableId: AnyHashable) {}
+
+    public func addAccesoryOnCopiedView(for _: AnyHashable, view: LoomPlatformView) {
+        let history = InteractionContentAnchor(region: { [container, top = contentInsets.top] in InteractionContentAnchor.Region(view: container, rect: CGRect(x: 0, y: container.isFlipped ? top : 0, width: container.bounds.width, height: container.bounds.height - top)) })
+        if let host = view.superview, let frame = history.resolve()?.frame(in: host) { view.frame = frame }
+    }
 
     public func previewTarget(atWindowPoint point: NSPoint) -> QuickPreviewTarget? {
         let index = row(atWindowPoint: point)
