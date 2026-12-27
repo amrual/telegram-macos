@@ -18,6 +18,12 @@ enum ChatScreenEffectMode {
     case reaction(MessageReaction.Reaction)
 }
 
+private extension MediaBox {
+    func wholeData(_ resource: TelegramMediaResource, attemptSynchronously: Bool = false) -> Signal<Data?, NoError> {
+        resourceData(resource, attemptSynchronously: attemptSynchronously) |> filter { $0.complete } |> take(1) |> map { $0.read() }
+    }
+}
+
 private func effectAnimation(_ data: Data, key: String, size: NSSize, mirror: Bool) -> LottieAnimation {
     return LottieAnimation(compressed: data, key: .init(key: .bundle(key), size: size, backingScale: System.backingScale.animationScale, mirror: mirror), cachePurpose: .temporaryLZ4(.effect), playPolicy: .onceEnd)
 }
@@ -87,9 +93,7 @@ public final class EmojiScreenEffect {
     init(context: any AccountContextProtocol, takeHistoryItem: @escaping (MessageId) -> (any ChatHistoryMessageRow)?) {
         self.context = context
         self.takeTableItem = takeHistoryItem
-        self.scrollUpdater = .init(dispatchWhenVisibleRangeUpdated: false, { [weak self] position in
-            self?.updateScroll()
-        })
+        self.scrollUpdater = .init(dispatchWhenVisibleRangeUpdated: false, { [weak self] _ in self?.updateScroll() })
     }
     
     private func checkItem(_ item: HostedRowItem, _ messageId: MessageId, with emoji: String) -> Bool {
@@ -144,23 +148,11 @@ public final class EmojiScreenEffect {
     }
     
     deinit {
-        dataDisposable.dispose()
-        reactionDataDisposable.dispose()
-        largeReactionCenterDisposable.dispose()
-        let animations = self.animations
-        for animation in animations {
-            deinitAnimation(key: animation.key, animated: false)
-        }
+        removeAll()
     }
     private func isLimitExceed(_ messageId: MessageId) -> Bool {
         let onair = animations.filter { $0.key.messageId == messageId }
-        let last = onair.max(by: { $0.key.timestamp < $1.key.timestamp })
-        if let last = last {
-            if Date().timeIntervalSince1970 - last.key.timestamp < 0.2 {
-                return true
-            }
-        }
-        return onair.count >= limit
+        return onair.count >= limit || onair.keys.contains { Date().timeIntervalSince1970 - $0.timestamp < 0.2 }
     }
     
     
@@ -204,10 +196,8 @@ public final class EmojiScreenEffect {
             let animationSize = messageEffect != nil ? NSMakeSize(200, 200) : NSMakeSize(size.width * 1.5, size.height * 1.5)
             let mediaBox = context.account.postbox.mediaBox
             let loadEffect: (TelegramMediaResource, TelegramMediaFile) -> Signal<(LottieAnimation, String)?, NoError> = { resource, file in
-                return mediaBox.resourceData(resource) |> filter { $0.complete } |> take(1) |> map { data in
-                    return data.read().map { data in
-                        (effectAnimation(data, key: "_prem_effect_\(file.fileId.id)", size: animationSize, mirror: mirror), file.stickerText ?? "")
-                    }
+                return mediaBox.wholeData(resource) |> map { data in
+                    data.map { (effectAnimation($0, key: "_prem_effect_\(file.fileId.id)", size: animationSize, mirror: mirror), file.stickerText ?? "") }
                 }
             }
             if let messageEffect {
@@ -266,53 +256,42 @@ public final class EmojiScreenEffect {
             self?.initAnimation(source, mode: mode, emoji: nil, mirror: false, isIncoming: false, messageId: messageId, animationSize: size, viewFrame: viewFrame, parentView: parentView)
         }
 
-        let signal: Signal<LottieAnimation?, NoError>
+        var key = "_reaction_\(isLarge ? "l" : "e")_\(value)"
+        let data: Signal<Data?, NoError>
         switch value {
         case let .custom(fileId):
-            
-            signal = combineLatest(context.reactions.stateValue |> take(1), context.inlinePacksContext.load(fileId: fileId)) |> map { state, file in
+            data = combineLatest(context.reactions.stateValue |> take(1), context.inlinePacksContext.load(fileId: fileId)) |> map { state, file in
                 return state?.reactions.first(where: {
                     $0.value.string == file?.customEmojiText
                 })
             }
-             |> mapToSignal { reaction -> Signal<MediaResourceData?, NoError> in
+             |> mapToSignal { reaction -> Signal<Data?, NoError> in
                  if let file = isLarge ? reaction?.effectAnimation._parse() : reaction?.aroundAnimation?._parse() {
                     return context.account.postbox.mediaBox.resourceData(file.resource)
-                    |> map { $0.complete ? $0 : nil }
                     |> take(1)
+                    |> map { $0.complete ? $0.read() : nil }
                 } else {
                     return .single(nil)
                 }
-            } |> map { resource in
-                return resource?.read().map { effectAnimation($0, key: "_reaction_\(isLarge ? "l" : "e")_\(value)", size: animationSize, mirror: mirror) }
-            } |> deliverOnMainQueue
-            
+            }
         case .builtin:
-            signal = context.reactions.stateValue |> take(1)
-            |> mapToSignal { state -> Signal<MediaResourceData, NoError> in
+            data = context.reactions.stateValue |> take(1)
+            |> mapToSignal { state -> Signal<Data?, NoError> in
                 guard let reaction = state?.reactions.first(where: { $0.value == value }),
                       let file = isLarge ? reaction.effectAnimation._parse() : reaction.aroundAnimation?._parse() else { return .complete() }
-                return context.account.postbox.mediaBox.resourceData(file.resource)
-                |> filter { $0.complete }
-                |> take(1)
-            } |> map { data in
-                return data.read().map { effectAnimation($0, key: "_reaction_\(isLarge ? "l" : "e")_\(value)", size: animationSize, mirror: mirror) }
-            } |> deliverOnMainQueue
-            
+                return context.account.postbox.mediaBox.wholeData(file.resource)
+            }
         case .stars:
             let files = [LocalAnimatedSticker.premium_reaction_effect_1.file,
                          LocalAnimatedSticker.premium_reaction_effect_2.file,
                          LocalAnimatedSticker.premium_reaction_effect_3.file,
                          LocalAnimatedSticker.premium_reaction_effect_4.file,
                          LocalAnimatedSticker.premium_reaction_effect_5.file]
-            
-            signal = .single(files.randomElement()!) |> map { file in
-                guard let path = (file.resource as? LocalBundleResource)?.path else { return nil }
-                let resource = MediaResourceData(path: path, offset: 0, size: 0, complete: true)
-                return resource.read().map { effectAnimation($0, key: "_reaction_e_\(resource.storagePath.hashValue)", size: animationSize, mirror: false) }
-            } |> deliverOnMainQueue
-            
+            let path = (files.randomElement()!.resource as? LocalBundleResource)?.path
+            key = "_reaction_e_\(path.hashValue)"
+            data = .single(path.flatMap { MediaResourceData(path: $0, offset: 0, size: 0, complete: true).read() })
         }
+        let signal = data |> map { $0.map { effectAnimation($0, key: key, size: animationSize, mirror: mirror) } } |> deliverOnMainQueue
         reactionDataDisposable.set(signal.start(next: { [weak parentView] animation in
             if let animation {
                 play(.builtin(animation), mode, animationSize)
@@ -336,10 +315,7 @@ public final class EmojiScreenEffect {
         if let bundle = file.resource as? LocalBundleResource, let path = bundle.path {
             data = .single(try? Data(contentsOf: URL(fileURLWithPath: path)))
         } else {
-            data = context.account.postbox.mediaBox.resourceData(file.resource, attemptSynchronously: true)
-            |> filter { $0.complete }
-            |> take(1)
-            |> map { $0.read() }
+            data = context.account.postbox.mediaBox.wholeData(file.resource, attemptSynchronously: true)
         }
         let frames = data |> map { data in
             data.map { LottieAnimation(compressed: $0, key: .init(key: .bundle("drawn-reaction-center-\(value)"), size: size),
@@ -369,13 +345,11 @@ public final class EmojiScreenEffect {
             return
         }
         let signal: Signal<LottieAnimation?, NoError> = file
-        |> mapToSignal { file -> Signal<MediaResourceData, NoError> in
+        |> mapToSignal { file -> Signal<Data?, NoError> in
             guard let file else { return .complete() }
-            return context.account.postbox.mediaBox.resourceData(file.resource)
-            |> filter { $0.complete }
-            |> take(1)
+            return context.account.postbox.mediaBox.wholeData(file.resource)
         } |> map { data in
-            return data.read().map { effectAnimation($0, key: "_reaction_c_\(value)", size: animationSize, mirror: false) }
+            return data.map { effectAnimation($0, key: "_reaction_c_\(value)", size: animationSize, mirror: false) }
         } |> deliverOnMainQueue
 
         largeReactionCenterDisposable.set(signal.start(next: { [weak self, weak parentView] animation in
@@ -419,16 +393,11 @@ public final class EmojiScreenEffect {
         largeReactionCenterDisposable = DisposableDict()
         enjoyTimer?.invalidate()
         enjoyTimer = nil
-        for timer in timers.values {
-            timer.invalidate()
-        }
+        timers.values.forEach { $0.invalidate() }
         timers.removeAll()
         enqueuedToServer.removeAll()
         enqueuedToEnjoy.removeAll()
-        let animations = self.animations
-        for animation in animations {
-            deinitAnimation(key: animation.key, animated: false)
-        }
+        animations.keys.forEach { deinitAnimation(key: $0, animated: false) }
     }
     
     private func initAnimation(_ animation: EmojiAnimationEffect.Source, mode: EmojiScreenEffect.Key.Mode, emoji: String?, mirror: Bool, isIncoming: Bool, messageId: MessageId, animationSize: NSSize, viewFrame: NSRect, parentView: PlatformHost, onRemove: (() -> Void)? = nil) {
@@ -498,9 +467,8 @@ public final class EmojiScreenEffect {
         
         var exists:Set<MessageId> = Set()
         for value in enqueuedToEnjoy {
-            if !exists.contains(value.key.messageId), let emoji = value.emoji {
+            if let emoji = value.emoji, exists.insert(value.key.messageId).inserted {
                 context.account.updateLocalInputActivity(peerId: PeerActivitySpace(peerId: value.key.messageId.peerId, category: .global), activity: .seeingEmojiInteraction(emoticon: emoji), isPresent: true)
-                exists.insert(value.key.messageId)
             }
         }
         self.enqueuedToEnjoy.removeAll()
