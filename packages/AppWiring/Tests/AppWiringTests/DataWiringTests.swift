@@ -333,18 +333,18 @@ final class DataWiringTests: WiringTestCase {
     func testTheTimerForExistingChatsAsksWhichOnes() throws {
         watch("share.modal")
         let context = try account()
-        var hooks = context.hooks, picked: [[PeerId]] = []
-        hooks.connectSettingsPages(context)
-        hooks.pickAutoremoveChats(86400) { picked.append($0); return .complete() }
+        let page = try XCTUnwrap(LoomScreens.configuration("settings.autoremove", account: context, state: [:])?.hosts.first as? any LoomPageBackend)
+        var replies: [Value] = []
+        XCTAssertTrue(page.write(try XCTUnwrap(LoomWriteRequest(.applyTimer, [86400])), LoomCall(trust: .app) { _, value in replies.append(contentsOf: value) }, context.loomAppData))
         waitUntil("The window for choosing chats opens") { !OpenedScreen.opened.isEmpty }
         let share: ShareObject = try XCTUnwrap(OpenedScreen.opened.first?.native("share"))
         XCTAssertEqual((share as? ShareAutoDeletionPicker)?.autoDeletionTimeout, 86400)
         XCTAssertTrue(OpenedScreen.opened.first?.account === context)
         XCTAssertTrue(share.possibilityPerformTo(person()))
         XCTAssertFalse(share.possibilityPerformTo(person(bot: true)))
-        XCTAssertEqual(picked, [])
+        XCTAssertEqual(replies, [])
         _ = share.perform(to: [friend], threadId: nil).start()
-        XCTAssertEqual(picked, [[friend]])
+        waitUntil("The page hears that the timer is applied") { replies == [true] }
     }
 
     func testASimilarBotHasItsNameAndItsUsers() throws {
