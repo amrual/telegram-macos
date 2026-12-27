@@ -39,6 +39,8 @@ public enum ShareRequest {
     case topic([String], (PeerId, Int64?) -> Void)
 }
 
+public protocol ShareAutoDeletionPicker: AnyObject { var autoDeletionTimeout: Int32 { get } }
+
 open class ShareObject {
     
     public let additionTopItems:ShareAdditionItems?
