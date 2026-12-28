@@ -5,7 +5,6 @@ import InstantPageRendering
 import LoomCore
 import LoomUI
 import PlatformServices
-import Postbox
 import TelegramCore
 import TelegramTheme
 
@@ -15,7 +14,7 @@ public extension SyntaxterTheme {
     }
 }
 
-public func codeSyntaxColors(_ text: String, _ range: NSRange, _ language: String?, message: Message? = nil, isIncoming: Bool = false, bubbled: Bool = false, isDark: Bool, textColor: PlatformColor, fontSize: CGFloat,
+public func codeSyntaxColors(_ text: String, _ range: NSRange, _ language: String?, messageId: EngineMessage.Id? = nil, isIncoming: Bool = false, bubbled: Bool = false, isDark: Bool, textColor: PlatformColor, fontSize: CGFloat,
                              cached: [CodeSyntaxKey: CodeSyntaxResult] = [:], load: @escaping (CodeSyntaxKey, SyntaxterTheme) -> Void = { _, _ in }) -> [(range: NSRange, color: PlatformColor)] {
     let length = (text as NSString).length
     guard let language, let language = CodeSyntax.language(language),
@@ -25,7 +24,7 @@ public func codeSyntaxColors(_ text: String, _ range: NSRange, _ language: Strin
     let code = (text as NSString).substring(with: range)
     let theme = SyntaxterTheme(dark: isDark, textColor: textColor, fontSize: fontSize, themeKeys: themeKeys)
     let cachedData: CodeSyntaxResult?
-    if let messageId = message?.id {
+    if let messageId {
         let key = CodeSyntaxKey(messageId: messageId, range: range, language: language, code: code, theme: .init(dark: theme.dark, textColor: theme.textColor, textFont: theme.textFont, italicFont: theme.italicFont, mediumFont: theme.mediumFont))
         cachedData = cached[key]
         DispatchQueue.main.async { load(key, theme) }

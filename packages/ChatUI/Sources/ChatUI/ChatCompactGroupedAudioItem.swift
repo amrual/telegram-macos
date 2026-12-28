@@ -334,7 +334,7 @@ final class ChatCompactGroupedAudioItem: ChatCompactMediaHostedItem, ChatCompact
 
     override var height: CGFloat { geometry.height + bubbleGapDelta }
     var fullDate: String {
-        ChatMessageFullDate(parent, timeDifference: context.timeDifference,
+        ChatMessageFullDate(EngineMessage(parent), timeDifference: context.timeDifference,
                             signature: (listChrome?.channel ?? mediaChrome?.channel)?.signatureName,
                             editDate: (listChrome?.marks ?? mediaChrome?.marks)?.edit?.date).text
     }

@@ -372,7 +372,7 @@ func buildChatMenuItems(
     let storyMention = (data.message.media.first as? TelegramMediaStory)?.isMention == true
     let isService = data.message.extendedMedia is TelegramMediaAction || mode.isSavedMode || mode == .preview || chatInteraction.isLogInteraction || storyMention
     let isEphemeralNamespace = Namespaces.Message.allEphemeral.contains(data.message.id.namespace)
-    let canReplyToEphemeral = ChatMessageEligibility.allowsPrivateReply(data.message, accountPeerId: context.peerId)
+    let canReplyToEphemeral = ChatMessageEligibility.allowsPrivateReply(EngineMessage(data.message), accountPeerId: context.peerId)
     let copyLinkKind = chatMessageCopyLinkKind(messageId: messageId, peer: peer, getPeer: { message.peers[$0] }, isService: isService)
 
     var facts: [String: Value] = [

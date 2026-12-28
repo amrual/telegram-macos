@@ -40,7 +40,7 @@ final class ChatHistoryContentFallbackItem: ChatHistoryMessageItem, ChatHistoryM
                      channelCommentButton: Bool?, lastResort: Bool = false) -> ChatHistoryContentFallbackItem? {
         let context = interaction.interactionContext
         let messages = entry.messages
-        for message in messages where !ChatMessageEligibility.isUnsupported(message) {
+        for message in messages where !ChatMessageEligibility.isUnsupported(EngineMessage(message)) {
             let restricted = message.restrictedText(context.contentSettings)
             let loadingStory = (message.media.first as? TelegramMediaStory).map { story in
                 !story.isMention && message.associatedStories[story.storyId] == nil
@@ -108,7 +108,7 @@ final class ChatHistoryContentFallbackItem: ChatHistoryMessageItem, ChatHistoryM
         let shown = ChatMessageEntities.linkedEntities(links.filter { !(isMonoforum && $0.type == .BotCommand) }, in: text, link: resolve)
         let body = shown.isEmpty ? nil : ChatTextSpans(message: text, entities: shown, fontSize: presentation.fontSize, color: color, linkColor: link, codeColor: color,
                                                        link: resolve)
-        if !restricted && ChatMessageEligibility.hasUnsupportedAttachment(message) {
+        if !restricted && ChatMessageEligibility.hasUnsupportedAttachment(EngineMessage(message)) {
             let action = ChatCompactUnsupportedItem.updateLink(context, color: presentation.chat.bubble(incoming, bubbled).link, font: .medium(presentation.fontSize))
             let paragraph = action.paragraph
             self.updateLayout = ChatResizableLabel(paragraph.spans, interactions: LinkHooks.globalLinkExecutor(), mayItems: false, alwaysStaticItems: true) {

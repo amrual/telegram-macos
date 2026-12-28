@@ -128,7 +128,7 @@ public enum ChatHistoryReply {
         var replyModel: ChatAccessoryModel?
         for attribute in message.attributes {
             switch attribute {
-            case let reply as ReplyMessageAttribute where !ChatMessageEligibility.hidesReply(to: reply, in: message, threadId: threadId):
+            case let reply as ReplyMessageAttribute where !ChatMessageEligibility.hidesReply(to: reply, in: EngineMessage(message), threadId: threadId):
                 let quote = reply.isQuote ? reply.quote : nil
                 let resolved = message.associatedMessages[reply.messageId]
                 let story = resolved?.isExpiredStory == true ? resolved?.media.first as? TelegramMediaStory : nil

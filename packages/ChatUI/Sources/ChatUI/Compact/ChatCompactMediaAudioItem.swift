@@ -35,7 +35,7 @@ final class ChatCompactMediaAudioItem: ChatCompactMediaHostedItem, ChatCompactMe
         markup.map { $0.source.height + (isBubbled ? ChatCompactChrome.markupInset : ChatHistoryMetrics.defaultContentInnerInset) } ?? 0
     }
     private var fullDateFacts: ChatMessageFullDate {
-        ChatMessageFullDate(parent, timeDifference: context.timeDifference,
+        ChatMessageFullDate(EngineMessage(parent), timeDifference: context.timeDifference,
                             signature: (listChrome?.channel ?? mediaChrome?.channel)?.signatureName,
                             editDate: (listChrome?.marks ?? mediaChrome?.marks)?.edit?.date, includesForward: false)
     }
@@ -113,7 +113,7 @@ final class ChatCompactMediaAudioItem: ChatCompactMediaHostedItem, ChatCompactMe
         let parameters = Self.audioParameters(file, message: message, entry: entry, interaction: interaction, presentation: presentation,
                                               incoming: incoming, secret: message.containsSecretMedia)
         let transcribesLocally = entry.additionalData.usesLocalVoiceTranscription
-        if let round = parameters as? ChatMediaVideoMessageLayoutParameters, transcribesLocally || canTranscribeMessage(message, context: context) {
+        if let round = parameters as? ChatMediaVideoMessageLayoutParameters, transcribesLocally || canTranscribeMessage(EngineMessage(message), context: context) {
             round.transcribe = { [weak interaction] in interaction?.transcribeAudio(message, .button) }
             let state: ChatMediaVoiceLayoutParameters.TranscribeState
             let pending: Bool

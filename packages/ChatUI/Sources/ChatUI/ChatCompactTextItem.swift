@@ -537,7 +537,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
 
     private var fullDateFacts: ChatMessageFullDate? {
         guard let message, dateText != nil else { return nil }
-        return ChatMessageFullDate(message, timeDifference: context.timeDifference, untilOnline: .replacesTime, signature: chrome.channel?.signatureName, editDate: edit?.date)
+        return ChatMessageFullDate(EngineMessage(message), timeDifference: context.timeDifference, untilOnline: .replacesTime, signature: chrome.channel?.signatureName, editDate: edit?.date)
     }
 
     var fullDate: String? { fullDateFacts?.text }
@@ -1048,12 +1048,12 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
     }
 
     private var reactionIsEligible: Bool {
-        guard let message, !ChatMessageEligibility.isUnsupported(message) else { return false }
+        guard let message, !ChatMessageEligibility.isUnsupported(EngineMessage(message)) else { return false }
         return ChatHistoryRowActions.reactionIsEligible(for: message, entry: entry, isPeerSavedMessages: chatInteraction.isPeerSavedMessages)
     }
 
     func reactionMenu() -> Signal<PlatformWindow?, NoError> {
-        guard let message, !ChatMessageEligibility.isUnsupported(message) else { return .single(nil) }
+        guard let message, !ChatMessageEligibility.isUnsupported(EngineMessage(message)) else { return .single(nil) }
         return ChatHistoryRowActions.reactionMenu(for: message, entry: entry, interaction: chatInteraction)
     }
 
@@ -1063,7 +1063,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
     }
 
     func allowsReply(_ message: Message) -> Bool {
-        chatInteraction.chatLocation.threadMsgId != message.id && ChatMessageEligibility.allowsPrivateReply(message, accountPeerId: context.peerId)
+        chatInteraction.chatLocation.threadMsgId != message.id && ChatMessageEligibility.allowsPrivateReply(EngineMessage(message), accountPeerId: context.peerId)
     }
 
     func allowsEdit(_ message: Message) -> Bool { isSelectable && message.activeEphemeralReplacementMessage == nil }
@@ -1073,7 +1073,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
     }
 
     func reactAction() -> Bool {
-        guard let message, !ChatMessageEligibility.isUnsupported(message) else { return false }
+        guard let message, !ChatMessageEligibility.isUnsupported(EngineMessage(message)) else { return false }
         return ChatHistoryRowActions.performQuickReaction(for: message, entry: entry, interaction: chatInteraction)
     }
 
@@ -1669,7 +1669,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
         guard let message, chatInteraction.presentation.selectionState == nil else { return nil }
         let actions = spoilerActions + drawnActions([(webpageLayout?.action_text, "webpage:action"), (showMoreText?.text.value.string, "richtext:showMore")],
                                                     markup: markup, comments: chrome.comments) { [weak self] in self?.activate($0) ?? false }
-        guard ChatMessageEligibility.allowsPrivateReply(message, accountPeerId: context.peerId),
+        guard ChatMessageEligibility.allowsPrivateReply(EngineMessage(message), accountPeerId: context.peerId),
               chatInteraction.presentation.canReplyInRestrictedMode, !chatInteraction.isLogInteraction else { return actions }
         return actions + [PlatformAccessibilityAction(L.voiceOver.messageContextReply, perform: { [weak self] in
             self?.replyAction() ?? false
