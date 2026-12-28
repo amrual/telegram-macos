@@ -57,6 +57,7 @@ final class ChatLoomDrawnTextRun {
     let frame: CGRect
     let layout: ChatDrawnSelectableText
     let messageId: MessageId?
+    var expanded = false
 
     var lineCount: Int {
         layout.lineCount
@@ -162,6 +163,7 @@ enum ChatLoomDrawnHostText {
             runs.append(ChatLoomDrawnTextRun(kind: .quoteExpand(block: fold.index), part: part,
                                              range: NSRange(location: 0, length: layout.value.length),
                                              frame: CGRect(origin: origin, size: fold.size), layout: layout, messageId: messageId))
+            runs.last?.expanded = fold.isRevealed
         }
         if fold?.canReveal != true || fold?.layered == true {
             for (index, quote) in quotes.enumerated() where quote.header != nil {

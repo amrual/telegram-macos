@@ -102,6 +102,7 @@ final class ChatLoomDrawnAudioLive: APDelegate {
         let resource: MediaResourceId
     }
 
+    var changed: () -> Void = {}
     private weak var root: LoomView?
     private weak var owner: ChatLoomDrawnRows?
     private let context: any AccountContextProtocol
@@ -292,6 +293,7 @@ final class ChatLoomDrawnAudioLive: APDelegate {
             schedule()
             return
         }
+        if ChatLoomDrawnRowInteraction.assistiveTechnologyRunning { changed() }
         var fields = record(kind: entry.kind, parameters: entry.parameters, item: item, message: entry.message, file: entry.file,
                             roundCompletionTime: entry.roundDownloadProgress.completionTime)
         fields["g"] = .string(entry.prefix)
@@ -503,6 +505,23 @@ final class ChatLoomDrawnAudioLive: APDelegate {
             return true
         default:
             return ChatLoomDrawnCard.handleTap(name, arguments, owner: owner)
+        }
+    }
+
+    func accessibilityActions(key: Int) -> [PlatformAccessibilityAction] {
+        let entries = tracked.values.filter { $0.key == key }.sorted { $0.message.id < $1.message.id }
+        return entries.compactMap { entry in
+            guard let status = resourceStates[ResourceKey(message: entry.message.id, resource: entry.file.resource.id)]?.status
+                ?? (entry.kind == .voice ? .Local : nil) else { return nil }
+            let name: String = switch status {
+            case .Remote: L.voiceOver.commonDownload
+            case .Fetching, .Paused: L.voiceOver.commonCancelDownload
+            case .Local:
+                if entry.kind == .file { L.voiceOver.commonOpen } else if case .playing? = songState(entry.message, file: entry.file) { L.voiceOver.commonPause } else { L.voiceOver.commonPlay }
+            }
+            return PlatformAccessibilityAction(entries.count > 1 ? "\(name): \(entry.file.shownFileName)" : name) { [weak self, weak entry] in
+                entry.map { self?.tap($0, part: "button") } != nil
+            }
         }
     }
 

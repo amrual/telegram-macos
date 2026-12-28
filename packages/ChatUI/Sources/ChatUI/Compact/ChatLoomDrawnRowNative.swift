@@ -1495,7 +1495,7 @@ final class ChatLoomDrawnRowNative {
             fields["fb"] = .bool(focus.below)
         }
         if voiceOver {
-            var actions = (item.accessibilityCustomActions ?? []) + linkActions(item)
+            var actions = (item.accessibilityCustomActions ?? []) + pointerActions(item, key: key) + linkActions(item)
             if let warning = item as? ChatCompactUnsupportedItem { actions.append(warning.drawnUpdateAction) }
             if item.chatInteraction.presentation.selectionState != nil, item.isSelectable {
                 actions.append(PlatformAccessibilityAction(L.voiceOver.commonSelect, perform: { [weak item] in
@@ -1512,6 +1512,30 @@ final class ChatLoomDrawnRowNative {
         fields["dx"] = ChatLoomDrawnRecord.number(dx)
         fields["dd"] = .double(duration)
         return .record(LoomRecord(fields))
+    }
+
+    private func pointerActions(_ item: any ChatHistoryMessageRow, key: Int) -> [PlatformAccessibilityAction] {
+        guard item.chatInteraction.mode != .preview, item.chatInteraction.presentation.selectionState == nil, let target = host?.drawnTarget(key: key) else { return [] }
+        var result = target.textRuns.compactMap { run -> PlatformAccessibilityAction? in
+            if case .spoiler = run.kind { return nil }
+            let name = if case .codeCopy = run.kind { L.voiceOver.commonCopy } else { run.expanded ? L.voiceOver.commonCollapse : L.voiceOver.commonExpand }
+            return PlatformAccessibilityAction(name) { [weak self, weak item] in
+                item.map { run.perform(item: $0, window: self?.host?.drawnRoot?.hostWindow) } ?? false
+            }
+        }
+        if let reply = item.compactReply {
+            result.append(PlatformAccessibilityAction(L.message.contextGoto) { [weak item] in
+                item.map { ChatCompactReply.activate($0, model: reply.model) } != nil
+            })
+        }
+        if let media = item as? ChatCompactMediaItem {
+            result += media.messages.enumerated().filter { !$0.element.attributes.contains { $0 is MediaSpoilerMessageAttribute } }.map { index, _ in
+                PlatformAccessibilityAction(media.messages.count > 1 ? "\(L.voiceOver.commonOpen) \(index + 1)" : L.voiceOver.commonOpen) { [weak media] in
+                    media?.openMedia(at: index) != nil
+                }
+            }
+        }
+        return result + (ChatLoomDrawnAudioLive.live(for: owner)?.accessibilityActions(key: key) ?? [])
     }
 
     private func linkActions(_ item: any ChatHistoryMessageRow) -> [PlatformAccessibilityAction] {
