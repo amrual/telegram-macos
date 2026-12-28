@@ -155,9 +155,5 @@ private final class PreviewerBus: LinuxPreviewerBus, PortalWorkspaceBus {
         revealed.append(uris)
         return true
     }
-
-    func openURI(_ uri: String) -> Bool { false }
-    func openFile(_ path: String) -> Bool { false }
-    func openDirectory(containing path: String) {}
 }
 #endif

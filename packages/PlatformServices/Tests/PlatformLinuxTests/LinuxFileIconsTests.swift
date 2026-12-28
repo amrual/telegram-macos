@@ -271,10 +271,6 @@ private final class TestIconTheme: LinuxFileIconBus {
         loads.append("\(icon.identifier):\(pixels)")
         return image
     }
-    func openURI(_ uri: String) -> Bool { false }
-    func openFile(_ path: String) -> Bool { false }
-    func showItems(_ uris: [String]) -> Bool { false }
-    func openDirectory(containing path: String) {}
     var mime: String? = "image/png"
     var files: [String] = []
     var lookups: [String] = []

@@ -247,11 +247,4 @@ final class DesktopLinkHandlerTests: XCTestCase {
         XCTAssertTrue(files.fileExists(atPath: list))
     }
 }
-
-private final class SilentBus: PortalWorkspaceBus {
-    func openURI(_ uri: String) -> Bool { false }
-    func openFile(_ path: String) -> Bool { false }
-    func showItems(_ uris: [String]) -> Bool { false }
-    func openDirectory(containing path: String) {}
-}
 #endif

@@ -366,9 +366,4 @@ private final class ThumbnailBus: LinuxThumbnailBus {
         if answers { finished() } else { finish.append(finished) }
         return PlatformBlockObservation { self.cancellations += 1 }
     }
-
-    func openURI(_ uri: String) -> Bool { false }
-    func openFile(_ path: String) -> Bool { false }
-    func showItems(_ uris: [String]) -> Bool { false }
-    func openDirectory(containing path: String) {}
 }

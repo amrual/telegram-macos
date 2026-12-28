@@ -27,7 +27,7 @@ final class LinuxSettingsTests: XCTestCase {
     private func workspace(_ desktop: String?, path: String? = nil) -> PortalWorkspace {
         var environment = ["PATH": path ?? "\(folder.path)/none:\(folder.path)/broken:\(programs.path)", "XDG_DATA_DIRS": "\(folder.path)/none:\(folder.path)/share"]
         environment["XDG_CURRENT_DESKTOP"] = desktop
-        let workspace = PortalWorkspace(bus: SilentWorkspaceBus(), base: Platform.headless().workspace)
+        let workspace = PortalWorkspace(bus: SilentBus(), base: Platform.headless().workspace)
         workspace.settings = LinuxSettings(environment)
         return workspace
     }
@@ -99,10 +99,11 @@ final class LinuxSettingsTests: XCTestCase {
     }
 }
 
-private final class SilentWorkspaceBus: PortalWorkspaceBus {
+extension PortalWorkspaceBus {
     func openURI(_ uri: String) -> Bool { false }
     func openFile(_ path: String) -> Bool { false }
     func showItems(_ uris: [String]) -> Bool { false }
     func openDirectory(containing path: String) {}
 }
+final class SilentBus: PortalWorkspaceBus {}
 #endif
