@@ -38,7 +38,7 @@ final class NewsFeedModel {
 
     var feedSettings: EngineFeedSettings?
     var startTabResolved = false
-    var requestedTranslations: [MessageId: String] = [:]
+    var requestedTranslations: [EngineMessage.Id: String] = [:]
     var onStartTab: ((Int) -> Void)?
     var voteQueue = NewsPostVoteQueue<EngineMessage.Id>()
     var dislikedMessageIds: [String: EngineMessage.Id] = [:]
