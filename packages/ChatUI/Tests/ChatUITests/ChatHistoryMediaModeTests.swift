@@ -319,6 +319,29 @@ final class ChatHistoryMediaModeTests: ChatHistoryHooksTestCase {
         return rows
     }
 
+    func testTheConsentToPayBelongsToTheAccountThatPays() throws {
+        let first = try sharedCardAccount(), other = try OfflineAccount.open(at: NSTemporaryDirectory() + UUID().uuidString, ownId: PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(2)))
+        let second = MediaModeTestContext(account: other.account, accountManager: other.manager), bob = user(PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(.random(in: 1000...9_000_000))), name: "Bob")
+        let alert = AlertsLoomScreens.makeAlert, environment = AlertsLoomScreens.environment
+        var answers: [(ModalAlertResult) -> Void] = []
+        (AlertsLoomScreens.environment, AlertsLoomScreens.makeAlert, first.playbackWindow) = ({ _ in first.chatEnvironment }, { answers.append($0.completion); return nil }, UITestBootstrap.window())
+        defer { (AlertsLoomScreens.makeAlert, AlertsLoomScreens.environment, first.playbackWindow) = (alert, environment, nil) }
+        func chat(_ context: MediaModeTestContext, price: Int64 = 100) -> ChatInteraction {
+            let chat = ChatInteraction(chatLocation: .peer(bob.id), context: context, mode: .history)
+            chat.update { $0.updatingHeader { $0.peer = bob }.withUpdatedSendPaidMessageStars(StarsAmount(value: price, nanos: 0)) }
+            return chat
+        }
+        let asked = [chat(first), chat(first)]
+        asked.forEach { ChatSendPresentation.confirmSingleMessagePayment($0, analyticsContext: $0.captureAnalyticsContext(), opened: {}, cancel: {}, purchase: { _ in XCTFail() }, send: {}) }
+        XCTAssertEqual(answers.count, 2)
+        withExtendedLifetime(asked) { answers.forEach { $0(ModalAlertResult(selected: [0: true])) } }
+        XCTAssertTrue(chat(first).presentation.alwaysPaidMessage, "the second answer turned the choice back")
+        XCTAssertFalse(chat(second).presentation.alwaysPaidMessage, "the other account was not asked")
+        XCTAssertFalse(chat(first, price: 200).presentation.alwaysPaidMessage)
+        UserDefaults.settings.set(true, forKey: "\(bob.id)_confirm_paid_50_4")
+        XCTAssertFalse(chat(first, price: 50).presentation.alwaysPaidMessage, "a choice without an account")
+    }
+
     func user(_ id: PeerId, name: String) -> TelegramUser { makeChatTestUser(id: id, firstName: name) }
 
     private func photoEntry(_ id: Int32, peer: Peer, author: Peer, namespace: Int32, timestamp: Int32, flags: MessageFlags, renderType: ChatItemRenderType, group: MessageGroupInfo? = nil, attributes: [MessageAttribute] = [], text: String = "") -> ChatHistoryEntry {
