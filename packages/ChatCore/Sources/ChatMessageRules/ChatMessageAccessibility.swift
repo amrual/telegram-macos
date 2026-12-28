@@ -32,6 +32,7 @@ public struct ChatMessageAccessibility {
         case contact(name: String, phones: [String], organization: String?)
         case poll(question: String, anonymous: Bool, options: [PollOption], votes: Int, closed: Bool)
         case linkPreview(text: String, title: String?, description: String?)
+        case checklist(title: String, group: Bool, tasks: [(text: String, done: Bool)])
     }
 
     public enum Status {
@@ -161,6 +162,9 @@ public struct ChatMessageAccessibility {
                     "votes": .int(votes), "closed": .bool(closed)]
         case let .linkPreview(text, title, description):
             return ["type": .string("linkPreview"), "text": .string(text), "title": optional(title), "description": optional(description)]
+        case let .checklist(title, group, tasks):
+            return ["type": .string("checklist"), "title": .string(title), "group": .bool(group), "done": .int(tasks.filter { $0.done }.count),
+                    "tasks": .list(tasks.map { .record(["text": .string($0.text), "done": .bool($0.done)]) })]
         }
     }
 }
@@ -194,6 +198,11 @@ public extension ChatMessageAccessibility {
                 }
                 return .file(name: file.fileName, size: file.size)
             }
+            if let todo = media as? TelegramMediaTodo {
+                return .checklist(title: concealed(todo.text, todo.textEntities), group: todo.flags.contains(.othersCanComplete), tasks: todo.items.map { item in
+                    (concealed(item.text, item.entities), todo.completions.contains { $0.id == item.id })
+                })
+            }
             if let contact = media as? TelegramMediaContact {
                 let name = [contact.firstName, contact.lastName].filter { !$0.isEmpty }.joined(separator: " ")
                 return .contact(name: name, phones: contact.phoneNumber.isEmpty ? [] : [contact.phoneNumber], organization: nil)
@@ -225,6 +234,15 @@ public extension ChatMessageAccessibility {
         default:
             return message.text.isEmpty ? nil : message.shownText.text
         }
+    }
+
+    private static func concealed(_ text: String, _ entities: [MessageTextEntity]) -> String {
+        let concealed = NSMutableString(string: text)
+        let covered = entities.filter { $0.type == .Spoiler }.flatMap { $0.range.clamped(to: 0 ..< concealed.length) }
+        for range in IndexSet(covered).rangeView.reversed() {
+            concealed.replaceCharacters(in: NSRange(location: range.lowerBound, length: range.count), with: "\u{FFFC}")
+        }
+        return concealed as String
     }
 
     static func isConsumable(_ kind: Kind) -> Bool {

@@ -65,6 +65,37 @@ final class ChatCompactCardItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
     override var height: CGFloat { geometry.map { $0.height + bubbleGapDelta } ?? 0 }
     override var isSelectable: Bool { super.isSelectable && firstMessage?.adAttribute == nil }
 
+    private var accessibility: ChatMessageAccessibility? {
+        guard let message = firstMessage else { return nil }
+        var kind = ChatMessageAccessibility.kind(for: message)
+        if case .text("") = kind {
+            let summary = ChatHistoryContentFallbackItem.summary(for: message, restrictedText: nil)
+            kind = .text(summary.isEmpty ? serviceMessageText(message, context: context).0 : summary)
+        }
+        return .init(kind: kind, isIncoming: isIncoming, authorName: message.author?.displayTitle, announceAuthor: true, caption: nil, timestamp: message.timestamp,
+                     untilOnline: message.timestamp == scheduleWhenOnlineTimestamp,
+                     status: isIncoming ? .none : isFailed ? .failed : sending ? .sending : .sent(read: isRead, played: nil),
+                     forward: ChatCompactForward.accessibility(message, accountPeerId: context.peerId),
+                     isSelected: chatInteraction.presentation.selectionState.map { $0.selectedIds.contains(message.id) })
+    }
+
+    override var accessibilityLabel: String? { accessibility?.spoken.label }
+    override var accessibilityValue: String? { accessibility?.spoken.value }
+    override var accessibilityCustomActions: [PlatformAccessibilityAction]? {
+        guard chatInteraction.presentation.selectionState == nil, let message = firstMessage else { return nil }
+        var choices: [(name: String, anchor: String)] = []
+        if case let .checklist(_, _, tasks) = ChatMessageAccessibility.kind(for: message) {
+            choices = tasks.enumerated().map { index, task in
+                ((task.done ? L.chat.contextTodoUncheck : L.chat.contextTodoCheck) + ": " + task.text.replacingOccurrences(of: "\u{FFFC}", with: L.textView.transformSpoiler),
+                 "todo:item:\(index)")
+            }
+        } else if case let .poll(card) = card {
+            choices = card.options.map { ($0.source.option.text, "poll:option:\($0.source.option.opaqueIdentifier.base64EncodedString())") }
+            if let action = card.source.actionText, card.source.actionEnabled { choices.append((action, "poll:action")) }
+        }
+        return choices.map { choice in PlatformAccessibilityAction(choice.name, perform: { [weak self] in self?.activate(choice.anchor) ?? false }) }
+    }
+
     static func eligibleAd(_ entry: ChatHistoryEntry, interaction: ChatInteraction) -> Bool {
         guard case let .MessageEntry(message, _, _, _, _, _, data) = entry, message.adAttribute != nil,
               ChatCompactChrome.historyMode(interaction), !interaction.isLogInteraction, !interaction.isGlobalSearchMessage,
