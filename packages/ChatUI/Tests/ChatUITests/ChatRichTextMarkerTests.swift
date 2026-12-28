@@ -170,6 +170,34 @@ extension ChatHistoryMediaModeTests {
         }
     }
 
+    @available(macOS 12, *)
+    func testTheEndOfALongArticleStaysInSight() throws {
+        UITestBootstrap.install()
+        ChatLoomScreens.register()
+        let context = try sharedCardAccount()
+        let lines = (1...134).map { Block.paragraph(ParagraphBlock(id: .generate(), runs: [TextRun(text: "Line \($0) King Street station to the waiting area.", attributes: .plain)])) }
+        let session = EditorSession(context: context, initialDocument: Document(blocks: lines), initialDraft: nil), canvas = session.editor.canvas
+        let modal = try XCTUnwrap(LoomScreens.modal("chat.rich_editor", environment: LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }, account: context, state: ["isEditing": .bool(false), "status": session.currentStatusValue()], native: ["session": session]))
+        let window = UITestBootstrap.window(size: CGSize(width: 800, height: 600), deferred: false), screen = modal.screen.view
+        defer { window.close() }
+        screen.frame = CGRect(x: 0, y: 0, width: 800, height: 600)
+        window.mount(screen)
+        session.handleAppear()
+        func settle() {
+            screen.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+            screen.layoutSubtreeIfNeeded()
+        }
+        settle()
+        XCTAssertTrue(window.makeFirstResponder(canvas.view))
+        for end in [false, true, false, true] {
+            XCTAssertTrue(canvas.performCommand(end ? "moveToEndOfDocument:" : "moveToBeginningOfDocument:"))
+            settle()
+            let caret = canvas.view.convert(canvas.currentCaretRect(), to: screen)
+            XCTAssertTrue(screen.bounds.contains(CGPoint(x: caret.midX, y: caret.midY)), "end \(end): \(caret)")
+        }
+    }
+
     func testTheFieldOfAnArticleGrowsWhenItsRoomIsKnownLater() throws {
         UITestBootstrap.install()
         installChatInputPanelHooksIfNeeded()
