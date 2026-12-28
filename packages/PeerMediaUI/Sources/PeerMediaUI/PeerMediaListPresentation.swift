@@ -239,7 +239,6 @@ final class PeerMediaListPresentation {
         })
         fields["instant"] = .bool(hasInstantPage(message))
         fields["copyProtected"] = .bool(message.isCopyProtected(cachedData: interface.presentation.cachedData))
-        fields["thumb"] = ""
         fields["entities"] = LoomInputRichText.displayRecords([])
         guard let webpage = message.anyMedia as? TelegramMediaWebpage, case let .Loaded(content) = webpage.content else { return fields }
         if let text = content.text, !text.isEmpty {
@@ -370,7 +369,6 @@ struct PeerMediaListChromeCache {
             "secondary": profile.map { hex($0.grayTextColor) } ?? .string("secondary"),
             "section": profile.map { hex($0.grayTextColor) } ?? .string("listGray"),
             "link": profile.map { hex($0.grayTextColor) } ?? .string("link"),
-            "decimalSeparator": .string(SystemLanguage.formats.decimalSeparator ?? "."),
             "captionHeight": .double(Double(LoomCoreTextBackend.LabelLayout(.init("A", font: theme.fonts.normal(12.5))).size.height)),
             "border": profile.map { hex($0.borderColor) } ?? .string("separator"),
             "accent": profile.map { hex($0.accentColor) } ?? .string("accent"),
@@ -384,8 +382,6 @@ struct PeerMediaListChromeCache {
             "emptyWidth": .double(Double(icon.backingSize.width)),
             "emptyHeight": .double(Double(icon.backingSize.height)),
             "searchIcon": .string(storeIcon("search", searchImage)),
-            "searchWidth": .double(Double(searching.backingSize.width)),
-            "searchHeight": .double(Double(searching.backingSize.height)),
             "selectedImage": .string(storeIcon("selected", selectedImage)),
             "unselectedImage": .string(storeIcon("unselected", unselectedImage)),
         ]

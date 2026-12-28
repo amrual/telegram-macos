@@ -74,7 +74,7 @@ func fileSizeText(size, separator) {
 func sectionTitle(row) = formatDate(row.timestamp, "yMMMM", data.locale ?? appLocale.language, data.zone)
 
 func mediaDate(row, style) = formatDate(row.postedAt - (data.timeDifference ?? 0), style, appLocale.language)
-func fileSubtitle(row) = fileSizeText(row.bytes ?? 0, data.decimalSeparator ?? ".") + " • " + mediaDate(row, "medium")
+func fileSubtitle(row) = fileSizeText(row.bytes ?? 0, data.decimalSeparator ?? appLocale.decimalSeparator ?? ".") + " • " + mediaDate(row, "medium")
 
 func formattedRow(row) {
     if row.kind == "file" { return [...row, "title": row.title ?? l10n("Media.UnknownFileName"), "subtitle": fileSubtitle(row)] }
