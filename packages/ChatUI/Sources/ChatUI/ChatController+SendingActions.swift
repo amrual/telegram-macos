@@ -172,7 +172,6 @@ extension ChatController {
             if atDate == nil {
                 let pendingEditPresentation = analyticsContext.beginPresentation()
                 let submitted = RefusedEdits.shared.submit(state, in: self.chatInteraction.editPlace, over: presentation.interfaceState)
-                RefusedEdits.shared.keep(submitted, in: context.account.postbox)
                 self.context.account.pendingUpdateMessageManager.add(messageId: state.message.id, text: inputState.inputText, media: media, entities: TextEntitiesMessageAttribute(entities: inputState.messageTextEntities(extractDates: state.message.id.peerId.namespace == Namespaces.Peer.CloudUser)), richText: nil, inlineStickers: inputState.inlineMedia, webpagePreviewAttribute: webpagePreviewAttribute, invertMediaAttribute: invertMediaAttribute, disableUrlPreview: disableUrlPreview, completion: { result in
                     mediaEditSubmission?.complete {
                         switch result {
@@ -197,6 +196,7 @@ extension ChatController {
                 })
                 
                 self.chatInteraction.beginEditingMessage(nil)
+                RefusedEdits.shared.keep(submitted, in: context.account.postbox)
             } else {
                 self.chatInteraction.update({$0.updatedUrlPreview(nil).updatedInterfaceState({$0.updatedEditState({$0?.withUpdatedLoadingState(state.editMedia == .keep ? .loading : .progress(0.2))})})})
                         

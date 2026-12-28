@@ -1,6 +1,7 @@
 import ChatCore
 import ChatHistoryModel
 import ChatModeTypes
+import InAppSettings
 import InputDataUI
 import InputView
 import LoomUI
@@ -246,6 +247,14 @@ extension ChatHistoryMediaModeTests {
         chat.open(anna)
         XCTAssertTrue(chat.reach { chat.edited == "typed for ten minutes" })
         XCTAssertEqual(requests.notices, 1)
+    }
+
+    func testAReopenedEditStaysStoredUntilItIsClosed() throws {
+        let (chat, requests) = try submitAnEdit(), stored = { chat.write { $0.getPreferencesEntry(key: ApplicationSpecificPreferencesKeys.unsentEdits) } }, sent = stored()
+        chat.refuse(requests)
+        XCTAssertEqual(stored(), sent)
+        chat.chat.chatInteraction.cancelEditing(true)
+        XCTAssertNotEqual(stored(), sent)
     }
 
     func testRefusedEditWaitsForAnotherEdit() throws {

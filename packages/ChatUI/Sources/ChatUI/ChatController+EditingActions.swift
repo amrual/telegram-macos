@@ -70,7 +70,6 @@ extension ChatController {
             let process:()->Void = { [weak self] in
                 if let message = message {
                     let refused = RefusedEdits.shared.take(message.id, account: context.peerId)
-                    if refused != nil { RefusedEdits.shared.forget(message.id, in: context.account.postbox) }
                     self?.chatInteraction.update {
                         $0.updatedInterfaceState { current in
                             var state = current.withEditMessage(message)
@@ -108,13 +107,8 @@ extension ChatController {
 
         chatInteraction.appendTask = { [weak self] message in
             guard let self else { return }
-            if !context.isPremium {
-                LoomAppUI.toast(L.chat.serviceTodoCompletePremium, for: context.window, callback: { _ in
-                    context.showPremium(.todo, features: true)
-                })
-            } else {
-                self.chatInteraction.showChecklist(.addOption(message))
-            }
+            if context.isPremium { return self.chatInteraction.showChecklist(.addOption(message)) }
+            LoomAppUI.toast(L.chat.serviceTodoCompletePremium, for: context.window, callback: { _ in context.showPremium(.todo, features: true) })
         }
 
         chatInteraction.editEditingMessagePhoto = { [weak self] media in
@@ -130,10 +124,7 @@ extension ChatController {
                 disposables.add(fetchedMediaResource(mediaBox: context.account.postbox.mediaBox, userLocation: .peer(peerId), userContentType: .image, reference: .media(media: .message(message: MessageReference(editState.message), media: media), resource: resource)).start())
                 disposables.add(analyticsContext.preservingPresentation(context.account.postbox.mediaBox.resourceData(resource) |> filter { $0.complete } |> take(1) |> deliverOnMainQueue).start(next: { [weak self] resource in
                     guard let self, self.chatInteraction.isCurrentMediaReplacement(replacement) else { return }
-                    guard let path = MediaBoxContent.temporaryCopy(path: resource.storagePath, fileName: "image.\(kMediaImageExt)") else {
-                        self.chatInteraction.failMediaReplacement(replacement, reason: .preparation)
-                        return
-                    }
+                    guard let path = MediaBoxContent.temporaryCopy(path: resource.storagePath, fileName: "image.\(kMediaImageExt)") else { return self.chatInteraction.failMediaReplacement(replacement, reason: .preparation) }
                     let url = URL(fileURLWithPath: path)
                     let editResult = ChatNavigationHooks.editImageObserved(context, url, editState.editedData, analyticsContext: analyticsContext, cancelled: { [weak self] in
                         self?.chatInteraction.cancelMediaReplacement(replacement)
@@ -142,9 +133,7 @@ extension ChatController {
                     })
                     disposables.add(analyticsContext.preservingPresentation(editResult |> deliverOnMainQueue).start(next: { [weak self] (new, data) in
                         guard let self, self.chatInteraction.isCurrentMediaReplacement(replacement) else { return }
-                        guard new != url else {
-                            return self.chatInteraction.applyMediaReplacement(media, request: replacement, editedData: data)
-                        }
+                        guard new != url else { return self.chatInteraction.applyMediaReplacement(media, request: replacement, editedData: data) }
                         self.run(.editedMedia, analyticsContext.preservingPresentation(Sender.generateMedia(for: MediaSenderContainer(path: new.path, isFile: false), account: context.account, isSecretRelated: peerId.namespace == Namespaces.Peer.SecretChat) |> deliverOnMainQueue).start(next: { [weak self] media, _ in
                             self?.chatInteraction.applyMediaReplacement(media, request: replacement, editedData: data)
                         }))

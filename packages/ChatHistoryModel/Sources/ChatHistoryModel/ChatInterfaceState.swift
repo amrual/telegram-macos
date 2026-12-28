@@ -238,6 +238,7 @@ public enum ChatUnfinishedEdits {
     private static let all = Atomic<[Kept]>(value: [])
 
     public static func keep(_ state: ChatEditState?, in place: SubmittedEdit.Place, of postbox: Postbox) {
+        if let closed = self.state(in: place, of: postbox)?.message.id, closed != state?.message.id { RefusedEdits.shared.forget(closed, in: postbox) }
         let kept = state.map { [Kept(edit: SubmittedEdit(number: 0, edit: $0, place: place, composer: .init()), postbox: postbox)] } ?? []
         _ = all.modify { $0.filter { $0.postbox != nil && ($0.edit.place != place || $0.postbox !== postbox) } + kept }
     }
