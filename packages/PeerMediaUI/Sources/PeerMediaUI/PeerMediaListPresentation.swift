@@ -313,6 +313,10 @@ struct PeerMediaListChromeCache {
         return (changed, revision, snapshot?.baseRecord ?? [:])
     }
 
+    func dateRow(id: MessageId, timestamp: Int32) -> Value {
+        .record(["id": .string("date_" + LoomMediaImages.key(id)), "kind": .string("date"), "timestamp": .int(Int(timestamp))])
+    }
+
     private func buildSnapshot(
         theme: TelegramPresentationTheme,
         profile: ProfileColors?,
