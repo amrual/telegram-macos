@@ -1485,6 +1485,33 @@ extension ChatHistoryMediaModeTests {
         XCTAssertTrue(chat.reach { board.string(forType: .string)?.contains("27") == true }, board.string(forType: .string) ?? "")
     }
 
+    func testADeleteKeyWithSelectedHistoryTextLeavesTheDraft() throws {
+        let chat = try openAnna(30), window = chat.window, field = chat.chat.genericView.inputView.textView.responder, list = chat.chat.genericView.loomHistoryList.list
+        let row = try XCTUnwrap(chat.history.list.lazy.compactMap { $0 as? ChatCompactTextItem }.first), text = try XCTUnwrap(list.drawnTarget(for: row)?.selectables.first?.layout)
+        defer { selectManager.removeAll() }
+        chat.type("draft", replyingTo: MessageId(peerId: anna.id, namespace: cloud, id: 5), in: anna)
+        func press(_ code: UInt16, _ characters: String) {
+            let key = UITestBootstrap.key(code, [], characters: characters, in: window)
+            #if !canImport(AppKit)
+            key.loomEvent.map(window.applyResponder(for:))
+            #endif
+            window.sendEvent(key)
+        }
+        for (code, range) in [(51, 5 ..< 5), (51, 0 ..< 5), (117, 0 ..< 0), (117, 0 ..< 5)] as [(UInt16, Range<Int>)] {
+            chat.chat.chatInteraction.update { $0.updatedInterfaceState { $0.withUpdatedInputState(ChatTextInputState(inputText: "draft", selectionRange: range)) } }
+            chat.settle()
+            text.selectedRange.range = NSMakeRange(0, 1)
+            selectManager.add(range: text.selectedRange.range, layout: text, stableId: row.stableId, index: 0)
+            window.makeFirstResponder(selectManager.focus)
+            press(code, code == 51 ? "\u{7F}" : "\u{F728}")
+            chat.settle()
+            XCTAssertEqual(chat.text, "draft", "\(code) \(range)")
+        }
+        press(0, "a")
+        XCTAssertTrue(window.focusTarget === field)
+        XCTAssertTrue(chat.reach { chat.text.contains("a") }, chat.text)
+    }
+
     func testAStickerSendsTheTextAndTheForwardOnlyWhenItGoesNow() throws {
         let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
         let sticker = localTestFile(9, mime: "image/webp", attributes: [.Sticker(displayText: "", packReference: nil, maskData: nil)])

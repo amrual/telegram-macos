@@ -116,6 +116,9 @@ extension ChatController {
         on(.PageDown) { chat, _ in chat.scrollHistory { $0.scrollPage(up: false) } }
         on(.UpArrow, .command) { $0.stepReply(up: true, selecting: $1.modifiers.contains(.shift)) }
         on(.DownArrow, .command) { $0.stepReply(up: false, selecting: $1.modifiers.contains(.shift)) }
+        window.router.setResponder(with: self, priority: .medium, ignoring: Set(0 ..< 128).subtracting([KeyboardKey.Delete.rawValue, KeyboardKey.ForwardDelete.rawValue])) { [weak self] in
+            self.flatMap { $0.context.window.focusTarget === selectManager.focus && !selectManager.isEmpty ? selectManager.focus : $0.firstResponder() }
+        }
         on(.Delete) { chat, _ in chat.deleteSelectionKeyAction(forward: false) }
         on(.ForwardDelete) { chat, _ in chat.deleteSelectionKeyAction(forward: true) }
 

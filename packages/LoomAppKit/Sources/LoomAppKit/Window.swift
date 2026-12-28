@@ -323,7 +323,7 @@ open class Window: NSWindow, PlatformNamedWindow {
 
     @objc public func pasteToFirstResponder(_ sender: Any) {
         if pastehandler?() == true { return }
-        if !hasEditableTextResponder { applyResponderIfNeeded() }
+        if !hasEditableTextResponder { _ = makeFirstResponder(nil); applyResponderIfNeeded() }
         if let firstResponder = firstResponder, firstResponder.responds(to: NSSelectorFromString("paste:")) {
             firstResponder.performSelector(onMainThread: NSSelectorFromString("paste:"), with: sender, waitUntilDone: false)
         }
