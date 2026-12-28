@@ -350,17 +350,8 @@ struct PeerMediaListChromeCache {
         let unselectedImage = profile?.unselectedImage ?? theme.icons[.chatToggleUnselected]
 
         var baseRecord: [String: Value] = [
-            "background": profile.map { hex($0.backgroundColor) } ?? .string("card"),
-            "emptyBackground": profile == nil ? .string("background") : hex(.clear),
-            "dateBackground": profile == nil ? .string("background@0.8") : hex(.clear),
             "tinted": .bool(profile != nil),
-            "text": profile.map { hex($0.textColor) } ?? .string("text"),
-            "secondary": profile.map { hex($0.grayTextColor) } ?? .string("secondary"),
-            "section": profile.map { hex($0.grayTextColor) } ?? .string("listGray"),
-            "link": profile.map { hex($0.grayTextColor) } ?? .string("link"),
             "captionHeight": .double(Double(LoomCoreTextBackend.LabelLayout(.init("A", font: theme.fonts.normal(12.5))).size.height)),
-            "border": profile.map { hex($0.borderColor) } ?? .string("separator"),
-            "accent": profile.map { hex($0.accentColor) } ?? .string("accent"),
             "voiceBackground": hex(profile?.accentColor ?? colors.fileActivityBackground),
             "voiceInk": hex(voiceInk),
             "instantBackground": hex(.blackTransparent),
@@ -374,16 +365,17 @@ struct PeerMediaListChromeCache {
             "selectedImage": .string(storeIcon("selected", selectedImage)),
             "unselectedImage": .string(storeIcon("unselected", unselectedImage)),
         ]
-        if kind == "music", let profile {
+        if let profile {
+            baseRecord["colors"] = .record(["background": hex(profile.backgroundColor), "text": hex(profile.textColor), "secondary": hex(profile.grayTextColor),
+                                            "border": hex(profile.borderColor), "accent": hex(profile.accentColor), "fill": hex(profile.grayForeground)])
+        }
+        if kind == "music", profile != nil {
             let note = themeImage(.iconMusicPlayerSmallAlbumArtPlaceholder)
             if let image = note.cgImage {
                 baseRecord["note"] = .string(storeIcon("note", image))
                 baseRecord["noteWidth"] = .double(note.size.width)
                 baseRecord["noteHeight"] = .double(note.size.height)
             }
-            baseRecord["thumbFill"] = hex(profile.grayForeground)
-        } else if kind == "link" {
-            baseRecord["thumbFill"] = profile.map { hex($0.grayForeground) } ?? .string("background")
         }
         return Snapshot(baseRecord: baseRecord, artworkKeys: artworkKeys)
     }
