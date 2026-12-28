@@ -509,7 +509,7 @@ final class ChatLoomDrawnAudioLive: APDelegate {
     }
 
     func accessibilityActions(key: Int) -> [PlatformAccessibilityAction] {
-        let entries = tracked.values.filter { $0.key == key }.sorted { $0.message.id < $1.message.id }
+        let entries = tracked.values.filter { $0.key == key && isCurrent($0) }.sorted { $0.message.id < $1.message.id }
         return entries.compactMap { entry in
             guard let status = resourceStates[ResourceKey(message: entry.message.id, resource: entry.file.resource.id)]?.status
                 ?? (entry.kind == .voice ? .Local : nil) else { return nil }
@@ -519,8 +519,8 @@ final class ChatLoomDrawnAudioLive: APDelegate {
             case .Local:
                 if entry.kind == .file { L.voiceOver.commonOpen } else if case .playing? = songState(entry.message, file: entry.file) { L.voiceOver.commonPause } else { L.voiceOver.commonPlay }
             }
-            return PlatformAccessibilityAction(entries.count > 1 ? "\(name): \(entry.file.shownFileName)" : name) { [weak self, weak entry] in
-                entry.map { self?.tap($0, part: "button") } != nil
+            return PlatformAccessibilityAction(entries.count > 1 ? "\(name): \(entry.file.shownFileName)" : name) { [weak self, id = entry.id] in
+                self?.handle(Self.tapEvent, [.string(id), .string("button")]) ?? false
             }
         }
     }

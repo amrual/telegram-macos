@@ -1514,30 +1514,40 @@ final class ChatLoomDrawnRowNative {
         return .record(LoomRecord(fields))
     }
 
+    private func pointerTarget(_ item: any ChatHistoryMessageRow, key: Int) -> ChatLoomDrawnRowTarget? {
+        guard item.chatInteraction.mode != .preview, item.chatInteraction.presentation.selectionState == nil, let target = host?.drawnTarget(key: key), target.item === item else { return nil }
+        return target
+    }
+
     private func pointerActions(_ item: any ChatHistoryMessageRow, key: Int) -> [PlatformAccessibilityAction] {
-        guard item.chatInteraction.mode != .preview, item.chatInteraction.presentation.selectionState == nil, let target = host?.drawnTarget(key: key) else { return [] }
+        guard let target = pointerTarget(item, key: key) else { return [] }
+        func action(_ name: String, _ perform: @escaping (ChatLoomDrawnRowTarget) -> Bool) -> PlatformAccessibilityAction {
+            PlatformAccessibilityAction(name) { [weak self, weak item] in
+                item.flatMap { self?.pointerTarget($0, key: key) }.map(perform) ?? false
+            }
+        }
         var result = target.textRuns.compactMap { run -> PlatformAccessibilityAction? in
             if case .spoiler = run.kind { return nil }
             let name = if case .codeCopy = run.kind { L.voiceOver.commonCopy } else { run.expanded ? L.voiceOver.commonCollapse : L.voiceOver.commonExpand }
-            return PlatformAccessibilityAction(name) { [weak self, weak item] in
-                item.map { run.perform(item: $0, window: self?.host?.drawnRoot?.hostWindow) } ?? false
-            }
+            return action(name) { [weak self] in run.perform(item: $0.item, window: self?.host?.drawnRoot?.hostWindow) }
         }
-        if let reply = item.compactReply {
-            result.append(PlatformAccessibilityAction(L.message.contextGoto) { [weak item] in
-                item.map { ChatCompactReply.activate($0, model: reply.model) } != nil
+        if item.compactReply != nil {
+            result.append(action(L.message.contextGoto) { target in
+                target.item.compactReply.map { ChatCompactReply.activate(target.item, model: $0.model) } != nil
             })
         }
-        if let media = item as? ChatCompactMediaItem {
-            let count = media.paid == nil ? media.messages.count : media.paidItems.count
-            result += (0 ..< count).map { index in
-                PlatformAccessibilityAction(count > 1 ? "\(L.voiceOver.commonOpen) \(index + 1)" : L.voiceOver.commonOpen) { [weak self, weak media] in
-                    guard let owner = self?.owner, let media else { return false }
-                    return ChatLoomDrawnRowActions.visual(.init(kind: .media, frame: .zero, message: nil, index: index), item: media, owner: owner)
-                }
+        let pressed: () -> [ChatLoomVisualBubble.Region] = { [weak self] in
+            (self?.host?.drawnOwner?.visual.regions[key] ?? []).filter { $0.kind == .media || $0.kind == .unlock }
+        }
+        let regions = item is ChatCompactMediaItem ? pressed() : []
+        result += regions.map { region in
+            action(regions.count > 1 ? "\(L.voiceOver.commonOpen) \(region.index + 1)" : L.voiceOver.commonOpen) { [weak self] target in
+                guard let owner = self?.host?.drawnOwner, let current = pressed().first(where: { $0.index == region.index }) else { return false }
+                return ChatLoomDrawnRowActions.visual(current, item: target.item, owner: owner)
             }
         }
-        return result + (ChatLoomDrawnAudioLive.live(for: owner)?.accessibilityActions(key: key) ?? [])
+        let audio = host?.drawnOwner.flatMap(ChatLoomDrawnAudioLive.live(for:))?.accessibilityActions(key: key) ?? []
+        return result + audio.map { control in action(control.name) { _ in control.perform() } }
     }
 
     private func linkActions(_ item: any ChatHistoryMessageRow) -> [PlatformAccessibilityAction] {
