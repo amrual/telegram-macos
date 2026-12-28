@@ -135,7 +135,7 @@ final class ChatCompactMediaAudioItem: ChatCompactMediaHostedItem, ChatCompactMe
             round.transcribeData = .init(state: state, transcript: nil, isPending: pending, fontColor: bubbled ? presentation.chatServiceItemTextColor : round.presentation.activityBackground,
                                           backgroundColor: bubbled ? presentation.chatServiceItemColor : presentation.colors.accent.withAlphaComponent(0.1))
         }
-        let reply = !bubbled ? list?.reply : ChatCompactReply(message, entry: entry, interaction: interaction, presentation: presentation,
+        let reply = !bubbled ? list?.reply : ChatCompactReply(EngineMessage(message), entry: entry, interaction: interaction, presentation: presentation,
                                      incoming: incoming, bubbled: true, hasBubble: kind == .music)
         self.file = file
         self.kind = kind

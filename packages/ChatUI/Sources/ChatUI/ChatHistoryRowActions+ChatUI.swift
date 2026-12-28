@@ -91,7 +91,7 @@ extension ChatHistoryRowActions {
     }
 
     static func openReplyMessage(_ message: Message, interaction chatInteraction: ChatInteraction) {
-        ChatHistoryReply.open(message, interaction: chatInteraction)
+        ChatHistoryReply.open(EngineMessage(message), interaction: chatInteraction)
     }
 
     static func share(_ message: Message, interaction: ChatInteraction) {

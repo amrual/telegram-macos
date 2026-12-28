@@ -39,7 +39,7 @@ enum ChatCompactTextEntry {
               ChatCompactChrome.chat(message, interaction: interaction, text: true) != nil else { return false }
         let restricted = message.restrictedText(context.contentSettings) != nil
         let richDocument = self.richDocument(message, entry: entry) != nil
-        guard message.media.isEmpty || editedOriginal(message, entry: entry, interaction: interaction) != nil || webpage(message, entry: entry, interaction: interaction) != nil || ChatHistoryReply.isExpiredStoryMessage(message) || isLoadingStory(message, context: context),
+        guard message.media.isEmpty || editedOriginal(message, entry: entry, interaction: interaction) != nil || webpage(message, entry: entry, interaction: interaction) != nil || ChatHistoryReply.isExpiredStoryMessage(EngineMessage(message)) || isLoadingStory(message, context: context),
               ChatCompactForward.supports(message, psa: true),
               !message.text.isEmpty || restricted || richDocument || hasNoBody(message, loading: isLoadingStory(message, context: context)),
               !richDocument || !restricted,
@@ -120,7 +120,7 @@ enum ChatCompactTextEntry {
     }
 
     static func hasNoBody(_ message: Message, loading: Bool) -> Bool {
-        message.text.isEmpty && (game(message) != nil || ChatHistoryReply.isExpiredStoryMessage(message) || loading)
+        message.text.isEmpty && (game(message) != nil || ChatHistoryReply.isExpiredStoryMessage(EngineMessage(message)) || loading)
     }
 
     static func game(_ message: Message) -> TelegramMediaGame? {

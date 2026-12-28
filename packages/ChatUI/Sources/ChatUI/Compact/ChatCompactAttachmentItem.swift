@@ -254,7 +254,7 @@ final class ChatCompactAttachmentItem: ChatCompactBubbleItem, ChatCompactMediaCh
                                      transcribe: { [weak interaction] in interaction?.transcribeAudio(attachment, .button) }, transcription: transcription)
         }
         self.attachment = attachment
-        let compactReply = !bubbled ? listChrome?.reply : ChatCompactReply(attachment, entry: entry, interaction: interaction, presentation: presentation,
+        let compactReply = !bubbled ? listChrome?.reply : ChatCompactReply(EngineMessage(attachment), entry: entry, interaction: interaction, presentation: presentation,
                                              incoming: incoming, bubbled: true, hasBubble: true)
         self.file = file
         self.showsModel = kind == .file && ChatModelPreviewHooks.canPreview(file)

@@ -159,7 +159,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
         self.context = context
         self.message = message
         self.historyChannelCommentButton = channelCommentButton
-        let compactReply = isPreview ? nil : ChatCompactReply(message, entry: entry, interaction: interaction, presentation: presentation,
+        let compactReply = isPreview ? nil : ChatCompactReply(EngineMessage(message), entry: entry, interaction: interaction, presentation: presentation,
                                              incoming: isIncoming, bubbled: !isList, hasBubble: !isList, includesSummary: true)
         let forward = isNewsPreview ? nil : ChatCompactForward.source(message, entry: entry, interaction: interaction, presentation: presentation, incoming: isIncoming)
         let psa = !isNewsPreview && message.forwardInfo?.psaType != nil
@@ -339,7 +339,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
             self.rich = false
             self.textAttributeFamilies = []
         } else {
-            let spans = ChatMessageEntities.bodySpans(sourceText, entities: sourceEntities, message: message, context: context, fontSize: presentation.fontSize,
+            let spans = ChatMessageEntities.bodySpans(sourceText, entities: sourceEntities, message: EngineMessage(message), context: context, fontSize: presentation.fontSize,
                                                       openInfo: openInfo, botCommand: interaction.sendPlainText, hashtag: interaction.hashtag, applyProxy: interaction.applyProxy,
                                                       textColor: chat.bubble(isIncoming, bubbled).text, linkColor: chat.bubble(isIncoming, bubbled).link,
                                                       monospacedCode: chat.bubble(isIncoming, bubbled).monospacedCode,
@@ -1019,7 +1019,7 @@ final class ChatCompactTextItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
     }
 
     private func expiredStoryStampDelta(right: ChatCompactRowGeometry.Right?) -> CGFloat {
-        guard hasNoBody, let right, message.map(ChatHistoryReply.isExpiredStoryMessage) == true else { return 0 }
+        guard hasNoBody, let right, let message, ChatHistoryReply.isExpiredStoryMessage(EngineMessage(message)) else { return 0 }
         return ChatCompactRowGeometry.rightFrames(right, isIncoming: isIncoming, isList: isList, leading: chrome.insets.rightLead).size.height / 2
     }
 

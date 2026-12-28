@@ -99,7 +99,7 @@ final class ChatHistoryContentFallbackItem: ChatHistoryMessageItem, ChatHistoryM
         let links = hasMessageText && (entry.additionalData.canHighlightLinks || !incoming) ? Self.visibleLinks(in: text, message: message) : []
         let link = presentation.chat.bubble(incoming, bubbled).link
         let context = interaction.interactionContext
-        let resolve: (MessageTextEntityType, String) -> Any? = { type, text in
+        let resolve: (MessageTextEntityType, String) -> Any? = { [message = EngineMessage(message)] type, text in
             ChatMessageEntities.linkValue(type, text: text, message: message, context: context, openInfo: interaction.openInfo, botCommand: interaction.sendPlainText,
                                           hashtag: interaction.hashtag, applyProxy: interaction.applyProxy, openBank: interaction.openBank,
                                           openPhoneNumber: interaction.openPhoneNumberContextMenu, openTonAddress: interaction.openTonAddressContextMenu, confirm: true)

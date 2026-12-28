@@ -197,7 +197,7 @@ final class ChatCompactCardItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
         } else if bubbled, let source = ChatCompactInvoiceCard.source(message, interaction: interaction, presentation: presentation, isIncoming: isIncoming),
                   let invoice = ChatCompactInvoiceCard.make(source, blockWidth: blockWidth,
                                                             corners: ChatCompactInvoiceCard.corners(isIncoming: isIncoming, neighbors: neighbors,
-                                                                                                    hasHeader: chrome.header != nil || ChatHistoryReply.hasReference(message))) {
+                                                                                                    hasHeader: chrome.header != nil || ChatHistoryReply.hasReference(message.attributes))) {
             card = .invoice(invoice)
         } else if let source = ChatCompactGiveawayCard.source(message, interaction: interaction, presentation: presentation, isIncoming: isIncoming, isBubbled: bubbled),
                   let giveaway = ChatCompactGiveawayCard.make(source, blockWidth: blockWidth) {
@@ -267,7 +267,7 @@ final class ChatCompactCardItem: ChatCompactBubbleItem, ChatCompactActionRow, Ch
                  isRead: Bool, isIncoming: Bool, statusLook: ChatHistoryStatus.Look, itemType: ChatItemType, chrome: ChatCompactChrome.Layout, card: Card, date: ChatHostSelectableText?, fullDate: ChatMessageFullDate?,
                  neighbors: MessageBubbleImageNeighbors, channelCommentButton: Bool?, list: ChatCompactChrome.List?) {
         self.firstMessage = message
-        let compactReply = list != nil ? list?.reply : ChatCompactReply(message, entry: entry, interaction: interaction, presentation: presentation,
+        let compactReply = list != nil ? list?.reply : ChatCompactReply(EngineMessage(message), entry: entry, interaction: interaction, presentation: presentation,
                                              incoming: isIncoming, bubbled: true, hasBubble: true)
         self.isRead = isRead
         let delivery = ChatCompactChrome.Delivery.state([message], updating: entry.additionalData.updatingMedia != nil)
