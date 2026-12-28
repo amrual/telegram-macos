@@ -3,7 +3,6 @@ import Foundation
 import LockdownDialogs
 import PlatformServices
 import SwiftSignalKit
-import Postbox
 import TelegramCore
 import TelegramUtils
 
