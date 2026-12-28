@@ -1529,9 +1529,11 @@ final class ChatLoomDrawnRowNative {
             })
         }
         if let media = item as? ChatCompactMediaItem {
-            result += media.messages.enumerated().filter { !$0.element.attributes.contains { $0 is MediaSpoilerMessageAttribute } }.map { index, _ in
-                PlatformAccessibilityAction(media.messages.count > 1 ? "\(L.voiceOver.commonOpen) \(index + 1)" : L.voiceOver.commonOpen) { [weak media] in
-                    media?.openMedia(at: index) != nil
+            let count = media.paid == nil ? media.messages.count : media.paidItems.count
+            result += (0 ..< count).map { index in
+                PlatformAccessibilityAction(count > 1 ? "\(L.voiceOver.commonOpen) \(index + 1)" : L.voiceOver.commonOpen) { [weak self, weak media] in
+                    guard let owner = self?.owner, let media else { return false }
+                    return ChatLoomDrawnRowActions.visual(.init(kind: .media, frame: .zero, message: nil, index: index), item: media, owner: owner)
                 }
             }
         }
