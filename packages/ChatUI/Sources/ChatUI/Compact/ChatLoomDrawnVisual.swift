@@ -901,6 +901,11 @@ struct ChatLoomVisualBubble {
             return .registered(registered)
         }
     }
+
+    init(kind: Kind, backdrop: ChatLoomBubbleBackdrop? = nil) {
+        self.kind = kind
+        self.backdrop = backdrop
+    }
 }
 
 protocol ChatLoomFallbackImages: LoomLayeredImageSource {

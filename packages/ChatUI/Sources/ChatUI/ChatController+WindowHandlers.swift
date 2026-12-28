@@ -19,11 +19,8 @@ private enum ChatWindowInputPresentation {
         case reject, invoke, propagate, tryEdit, scroll, cancelReply, openSearch, focusSearch, validateReply
 
         var keyResult: KeyHandlerResult {
-            switch self {
-            case .invoke, .tryEdit, .scroll, .cancelReply: return .invoked
-            case .propagate: return .invokeNext
-            default: return .rejected
-            }
+            if self == .propagate { return .invokeNext }
+            return [Choice.invoke, .tryEdit, .scroll, .cancelReply].contains(self) ? .invoked : .rejected
         }
     }
 
@@ -94,13 +91,6 @@ extension ChatController {
         return result.keyResult
     }
 
-    private func deleteSelectionKeyAction(forward: Bool) -> KeyHandlerResult {
-        let selected = chatInteraction.presentation.selectionState?.selectedIds.isEmpty == false
-        let choice = ChatWindowInputPresentation.choose(.deleteSelection, forward, !forward && acceptsHistoryKeys, forward && isTextFocusOutsideInput, selected)
-        if choice == .invoke { chatInteraction.deleteSelectedMessages() }
-        return choice.keyResult
-    }
-
     func installWindowHandlers() {
         let window = context.window
         func on(_ key: KeyboardKey, _ modifiers: PlatformModifierFlags? = nil, priority: HandlerPriority = .low, _ action: @escaping (ChatController, PlatformInputEvent) -> KeyHandlerResult) {
@@ -116,11 +106,22 @@ extension ChatController {
         on(.PageDown) { chat, _ in chat.scrollHistory { $0.scrollPage(up: false) } }
         on(.UpArrow, .command) { $0.stepReply(up: true, selecting: $1.modifiers.contains(.shift)) }
         on(.DownArrow, .command) { $0.stepReply(up: false, selecting: $1.modifiers.contains(.shift)) }
-        window.router.setResponder(with: self, priority: .medium, ignoring: Set(0 ..< 128).subtracting([KeyboardKey.Delete.rawValue, KeyboardKey.ForwardDelete.rawValue])) { [weak self] in
-            self.flatMap { $0.context.window.focusTarget === selectManager.focus && !selectManager.isEmpty ? selectManager.focus : $0.firstResponder() }
+        let deleteKeys: [KeyboardKey] = [.Delete, .ForwardDelete]
+        if let page, page.window === window, page.canBecomeResponder {
+            window.router.removeResponder(of: page)
+            window.set(responder: { [weak page, weak window] in
+                window?.focusTarget === selectManager.focus && !selectManager.isEmpty ? selectManager.focus : page?.firstResponder()
+            }, with: page, priority: page.responderPriority)
+            window.set(responder: { [weak page] in page?.firstResponder() }, with: page, priority: page.responderPriority, ignoreKeys: deleteKeys)
         }
-        on(.Delete) { chat, _ in chat.deleteSelectionKeyAction(forward: false) }
-        on(.ForwardDelete) { chat, _ in chat.deleteSelectionKeyAction(forward: true) }
+        for key in deleteKeys {
+            on(key) { chat, _ in
+                let selected = chat.chatInteraction.presentation.selectionState?.selectedIds.isEmpty == false
+                let choice = ChatWindowInputPresentation.choose(.deleteSelection, key == .ForwardDelete, key == .Delete && chat.acceptsHistoryKeys, key == .ForwardDelete && chat.isTextFocusOutsideInput, selected)
+                if choice == .invoke { chat.chatInteraction.deleteSelectedMessages() }
+                return choice.keyResult
+            }
+        }
 
         on(.Tab, priority: .high) { chat, _ in
             let window = chat.context.window, input = chat.genericView.inputView.textView.responder
