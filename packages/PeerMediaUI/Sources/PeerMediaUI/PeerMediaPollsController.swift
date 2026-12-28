@@ -4,8 +4,9 @@ import ChatHistoryModel
 import InputDataUI
 import SwiftSignalKit
 import TelegramContext
+import TelegramCore
 
-func pollsTab(_ context: any AccountContextProtocol, _ peerId: PeerId, _ isEmbeddedInProfile: Bool, _ profileTheme: Signal<ProfileColors?, NoError>, _ analyticsContext: AnalyticsContext) -> LoomScreenConfiguration? {
+func pollsTab(_ context: any AccountContextProtocol, _ peerId: EnginePeer.Id, _ isEmbeddedInProfile: Bool, _ profileTheme: Signal<ProfileColors?, NoError>, _ analyticsContext: AnalyticsContext) -> LoomScreenConfiguration? {
     let driver = PeerMediaChatRowsDriver(
         context: context,
         peerId: peerId,
