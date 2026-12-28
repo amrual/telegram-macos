@@ -28,7 +28,6 @@ enum ChatSendPresentation {
     static func confirmSingleMessagePayment(
         _ interaction: ChatInteraction,
         analyticsContext: AnalyticsContext,
-        saveAfterSending: Bool = false,
         opened: () -> Void,
         accept: @escaping (ChatInteraction, () -> Void) -> Void = { _, send in send() },
         cancel: @escaping () -> Void,
@@ -67,9 +66,8 @@ enum ChatSendPresentation {
                 }
                 let remember = answer.flatMap { plan?["remember"] == .bool($0) ? $0 : nil }
                 if let remember { interaction.update { $0.withUpdatedAlwaysPaidMessage(remember) } }
-                if remember == true, !saveAfterSending { FastSettings.toggleCofirmPaid(peer.id, price: Int(price.value)) }
+                if remember == true { FastSettings.markPaidAsConfirmed(peer.id, accountId: context.peerId, price: Int(price.value)) }
                 send()
-                if remember == true, saveAfterSending { FastSettings.toggleCofirmPaid(peer.id, price: Int(price.value)) }
             default:
                 dismissed?()
             }

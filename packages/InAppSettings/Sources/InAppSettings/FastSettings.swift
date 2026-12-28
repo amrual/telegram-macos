@@ -164,9 +164,9 @@ public class FastSettings {
     public static func sendLargePhotos(_ value: Bool) { UserDefaults.settings.set(value, forKey: kPhotoSize) }
 
     
-    public static func needConfirmPaid(_ peerId: PeerId, price: Int) -> Bool { UserDefaults.settings.bool(forKey: "\(peerId)_confirm_paid_\(price)_4") }
+    public static func needConfirmPaid(_ peerId: PeerId, accountId: PeerId, price: Int) -> Bool { UserDefaults.settings.bool(forKey: "\(peerId)_confirm_paid_\(price)_by_\(accountId.toInt64())") }
     
-    public static func toggleCofirmPaid(_ peerId: PeerId, price: Int) -> Void { UserDefaults.settings.set(!needConfirmPaid(peerId, price: price), forKey: "\(peerId)_confirm_paid_\(price)_4") }
+    public static func markPaidAsConfirmed(_ peerId: PeerId, accountId: PeerId, price: Int) -> Void { UserDefaults.settings.set(true, forKey: "\(peerId)_confirm_paid_\(price)_by_\(accountId.toInt64())") }
     
     public static func shouldConfirmWebApp(_ peerId: PeerId, accountId: PeerId) -> Bool {
         let value = UserDefaults.settings.object(forKey: "\(peerId)_\(kConfirmWebApp)_\(accountId.toInt64())")

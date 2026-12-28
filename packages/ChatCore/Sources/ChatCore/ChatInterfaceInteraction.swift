@@ -528,7 +528,7 @@ public final class ChatInteraction {
         let oldValue = self.presentation
         var newValue = f(oldValue)
         if newValue.sendPaidMessageStars != oldValue.sendPaidMessageStars || newValue.peer?.id != oldValue.peer?.id {
-            let alwaysPaidMessage = newValue.sendPaidMessageStars.flatMap { FastSettings.needConfirmPaid(newValue.peer?.id ?? peerId, price: Int($0.value)) } ?? false
+            let alwaysPaidMessage = newValue.sendPaidMessageStars.flatMap { FastSettings.needConfirmPaid(newValue.peer?.id ?? peerId, accountId: context.peerId, price: Int($0.value)) } ?? false
             newValue = newValue.withUpdatedAlwaysPaidMessage(alwaysPaidMessage)
         }
         if let appliedAIEditorDraft {

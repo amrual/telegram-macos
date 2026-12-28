@@ -743,7 +743,7 @@ public enum StoryViewerLoomLibrary {
                     self.updateStoryState(context: self.context, storyContext: self.stories, initial: self.initialId)
                     let peer = state.slice?.peer._asPeer()
                     let paidMessage = state.slice?.additionalPeerData.paidMessage
-                    let alwaysPaid = state.slice.map { FastSettings.needConfirmPaid($0.peer.id, price: Int(paidMessage?.value ?? 0)) } ?? false
+                    let alwaysPaid = state.slice.map { FastSettings.needConfirmPaid($0.peer.id, accountId: self.context.peerId, price: Int(paidMessage?.value ?? 0)) } ?? false
                     var slowMode: SlowMode?
                     if let data = state.slice?.additionalPeerData, let timeout = data.slowModeTimeout, !data.canAvoidRestrictions {
                         let now = self.context.timestamp, until = data.slowModeValidUntilTimestamp
@@ -1912,17 +1912,16 @@ public enum StoryViewerLoomLibrary {
             }
             let starsPrice = Int(payStars.value)
             let amount = L.star.listItemCount(starsPrice)
-            let messagesCount = 1
             if !chatSession.presentation.alwaysPaidMessage {
-                let messageCountText = L.chat.payStarsConfirmMessages(messagesCount)
+                let messageCountText = L.chat.payStarsConfirmMessages(1)
                 onOpenConfirmation()
-                verifyChatSendPayment(for: context.hostWindow, header: L.chat.payStarsConfirmTitle, information: L.chat.payStarsConfirmText(peer.displayTitle, amount, amount, messageCountText), ok: L.chat.payStarsConfirmPay(messagesCount), option: L.chat.payStarsConfirmCheckbox, analyticsContext: analyticsContext, successHandler: { result in
+                verifyChatSendPayment(for: context.hostWindow, header: L.chat.payStarsConfirmTitle, information: L.chat.payStarsConfirmText(peer.displayTitle, amount, amount, messageCountText), ok: L.chat.payStarsConfirmPay(1), option: L.chat.payStarsConfirmCheckbox, analyticsContext: analyticsContext, successHandler: { result in
                     guard let origin = resolveOrigin() else { return }
                     let presentation = origin.beginPresentation()
                     defer { presentation.end() }
                     if (context.starsContext.currentState?.balance.value ?? chatSession.presentation.starsState?.balance.value ?? .max) >= starsPrice {
                         chatSession.update { $0.withUpdatedAlwaysPaidMessage(result == .thrid) }
-                        if result == .thrid { FastSettings.toggleCofirmPaid(peer.id, price: starsPrice) }
+                        if result == .thrid { FastSettings.markPaidAsConfirmed(peer.id, accountId: context.peerId, price: starsPrice) }
                         enqueue(origin)
                     } else {
                         purchase(starsPrice, origin)
@@ -1938,30 +1937,6 @@ public enum StoryViewerLoomLibrary {
             } else if let origin = resolveOrigin() {
                 purchase(starsPrice, origin)
             }
-        }
-
-        private func sendWithPaidReply(
-            analyticsContext: AnalyticsContext,
-            resolveOrigin: @escaping () -> AnalyticsContext?,
-            enqueue: @escaping (AnalyticsContext) -> Void,
-            onOpenConfirmation: () -> Void,
-            onCancelConfirmation: @escaping () -> Void,
-            onEnd: @escaping () -> Void
-        ) {
-            var awaitingTopUp = false
-            sendWithPaidStarsCheck(
-                analyticsContext: analyticsContext,
-                resolveOrigin: resolveOrigin,
-                enqueue: enqueue,
-                purchase: { [weak self] price, origin in
-                    guard let self else { onEnd(); return }
-                    awaitingTopUp = true
-                    self.purchaseStarsForReply(amount: Int64(price), origin: origin, cancelled: onEnd, send: enqueue)
-                },
-                onOpenConfirmation: onOpenConfirmation,
-                onCancelConfirmation: onCancelConfirmation,
-                onDismissConfirmation: { if !awaitingTopUp { onEnd() } }
-            )
         }
 
         private func checkSendRateAndPermission(
@@ -2133,7 +2108,8 @@ public enum StoryViewerLoomLibrary {
                 onRestrict(origin)
                 return origin
             }
-            sendWithPaidReply(analyticsContext: analyticsContext, resolveOrigin: resolveOrigin, enqueue: { [weak self, weak interactions = self.interactions] origin in
+            var awaitingTopUp = false
+            let send: (AnalyticsContext) -> Void = { [weak self, weak interactions = self.interactions] origin in
                 let presentation = origin.beginPresentation()
                 defer { presentation.end() }
                 interactions?.update { $0.lock = true }
@@ -2141,7 +2117,12 @@ public enum StoryViewerLoomLibrary {
                     if isCurrent?() == true { interactions?.update { $0.lock = false } }
                     self?.showTooltip(tooltip)
                 }
-            }, onOpenConfirmation: onOpenConfirmation, onCancelConfirmation: onCancelConfirmation, onEnd: onEnd)
+            }
+            sendWithPaidStarsCheck(analyticsContext: analyticsContext, resolveOrigin: resolveOrigin, enqueue: send, purchase: { [weak self] price, origin in
+                guard let self else { onEnd(); return }
+                awaitingTopUp = true
+                self.purchaseStarsForReply(amount: Int64(price), origin: origin, cancelled: onEnd, send: send)
+            }, onOpenConfirmation: onOpenConfirmation, onCancelConfirmation: onCancelConfirmation, onDismissConfirmation: { if !awaitingTopUp { onEnd() } })
         }
 
         private func handleSendStoryFile(file: TelegramMediaFile, silent: Bool = false, inheritedContext: AnalyticsContext?, stickerRequest: AnalyticsStickerSendRequest?) {

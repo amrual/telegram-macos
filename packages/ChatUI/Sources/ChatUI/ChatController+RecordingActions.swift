@@ -106,7 +106,7 @@ extension ChatController {
                 
                 let checkStars:()->Void = { [weak chatInteraction] in
                     guard let chatInteraction, !dictate else { return invoke() }
-                    ChatSendPresentation.confirmSingleMessagePayment(chatInteraction, analyticsContext: analyticsContext, saveAfterSending: true, opened: {
+                    ChatSendPresentation.confirmSingleMessagePayment(chatInteraction, analyticsContext: analyticsContext, opened: {
                         journey?.step(.openConfirmation)
                     }, cancel: {
                         journey?.step(.cancelConfirmation)
