@@ -329,18 +329,12 @@ public class MGalleryItem {
         viewDisposable.set(image.start())
     }
 
-    var lockdownAllowsRequest: Bool {
-        entry.file.map { lockdownFileRule($0, scope: .extended) == .allow } ?? true
-    }
+    var lockdownAllowsRequest: Bool { entry.file.map { lockdownFileRule($0, scope: .extended) == .allow } ?? true }
 
     final func orientedPreview(_ image: LoomPixelImage?, orientation: GalleryTurn?, size: NSSize?, preserveNilOrientation: Bool) -> GPreviewValue {
-        if let orientation, let source = image, let transformed = LoomImageTransform.undoOrientation(rawValue: orientation.rawValue, of: source) {
-            return .image(LoomImage(transformed, size: size ?? transformed.size), orientation)
-        }
-        if let image {
-            return .image(LoomImage(image, size: size ?? image.size), orientation)
-        }
-        return .image(nil, preserveNilOrientation ? orientation : nil)
+        let upright = orientation.flatMap { turn in image.flatMap { LoomImageTransform.undoOrientation(rawValue: turn.rawValue, of: $0) } }
+        guard let shown = upright ?? image else { return .image(nil, preserveNilOrientation ? orientation : nil) }
+        return .image(LoomImage(shown, size: size ?? shown.size), orientation)
     }
 
     final func galleryVideoSize(_ dimensions: CGSize?) -> CGSize {
@@ -372,8 +366,12 @@ public class MGalleryItem {
         }
     }
 
-    final func export(_ file: TelegramMediaFile, for window: PlatformWindow) -> MediaExport {
-        MediaExport(entry.reference(for: file), from: context.account.postbox, for: window)
+    final func export(_ file: TelegramMediaFile, for window: PlatformWindow) -> MediaExport { MediaExport(entry.reference(for: file), from: context.account.postbox, for: window) }
+
+    final func copyToEdit() -> Signal<String?, NoError> {
+        path.get() |> take(1) |> deliverOn(resourcesQueue) |> map { path in
+            MediaBoxContent.temporaryCopy(path: (path as NSString).deletingPathExtension, fileName: (path as NSString).lastPathComponent)
+        } |> deliverOnMainQueue
     }
 
     func bindResourcePath(_ resource: TelegramMediaResource, extension pathExtension: String) {
@@ -383,10 +381,7 @@ public class MGalleryItem {
     }
 
     func publishBackingPreview(_ result: Signal<LoomPixelImage?, NoError>) {
-        let preview = result |> map { cgImage in
-            GPreviewValue.image(cgImage.map { LoomImage($0, size: $0.backingSize) }, nil)
-        }
-        image.set(preview |> deliverOnMainQueue)
+        image.set(result |> map { GPreviewValue.image($0.map { LoomImage($0, size: $0.backingSize) }, nil) } |> deliverOnMainQueue)
     }
 
     func releaseDisplayedImage() {

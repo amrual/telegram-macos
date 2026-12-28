@@ -148,6 +148,16 @@ final class GallerySavingTests: XCTestCase {
         XCTAssertEqual(panels.saved, [])
     }
 
+    func testAPictureIsCopiedForEditingWhenItsSecondNameWasNotMade() throws {
+        let page = try XCTUnwrap(open("plan.png", isLoaded: true).pager.selectedItem), stored = try XCTUnwrap(box.completedResourcePath(resource))
+        var copy: String?
+        XCTAssertTrue(waits { FileManager.default.fileExists(atPath: stored + ".jpg") })
+        try FileManager.default.removeItem(atPath: stored + ".jpg")
+        _ = page.copyToEdit().start(next: { copy = $0 })
+        XCTAssertTrue(waits { copy != nil })
+        XCTAssertEqual(copy.flatMap { FileManager.default.contents(atPath: $0) }, picture)
+    }
+
     func testEveryKindOfPageGivesItsFileUnderItsNameAndAPictureGoesAlongWithIt() throws {
         var pictures = 0
         #if canImport(ImageDecodeServer)

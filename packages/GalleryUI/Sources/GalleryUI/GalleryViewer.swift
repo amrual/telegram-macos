@@ -720,10 +720,7 @@ public class GalleryViewer {
                     facts["sendHere"] = .bool(true)
                     actions["sendHere"] = { [weak self] in
                         self?.close(false)
-                        let copy = selected.path.get() |> take(1) |> deliverOn(resourcesQueue) |> map { path in
-                            MediaBoxContent.temporaryCopy(path: path, fileName: (path as NSString).lastPathComponent)
-                        }
-                        _ = (copy |> deliverOnMainQueue).start(next: { file in
+                        _ = selected.copyToEdit().start(next: { file in
                             guard let file, let chat = context.openPage((any ChatPane).self)?.openChat else { return }
                             LoomScreens.present("media.preview_sender", context: context, state: ["openEditor": true], native: ["urls": [URL(fileURLWithPath: file)], "interaction": chat])
                         })

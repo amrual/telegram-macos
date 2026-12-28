@@ -22,9 +22,7 @@ class MGalleryPeerPhotoItem: MGalleryItem {
         }
     }
 
-    private var displayRepresentation: TelegramMediaImageRepresentation? {
-        media.representationForDisplayAtSize(PixelDimensions(1280, 1280))
-    }
+    private var displayRepresentation: TelegramMediaImageRepresentation? { media.representationForDisplayAtSize(PixelDimensions(1280, 1280)) }
 
     override var sizeValue: NSSize { displayRepresentation?.dimensions.size.fitted(pagerSize) ?? NSZeroSize }
     func smallestValue(for size: NSSize) -> NSSize { displayRepresentation?.dimensions.size.fitted(size) ?? pagerSize }
