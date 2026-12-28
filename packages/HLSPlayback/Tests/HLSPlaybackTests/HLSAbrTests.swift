@@ -67,38 +67,36 @@ final class HLSAbrTests: XCTestCase {
         )
     }
     
-    func testFindBestLevelMatchesHLSJSGoldens() {
-        let cases = HLSAbrTests.findBestLevelCases.filter(\.detailsLoaded)
-        XCTAssertGreaterThan(cases.count, 200)
+    private func assertGoldens<Case>(_ cases: [Case], failure: (Case) -> String?) {
         var mismatches = 0
-        for c in cases {
-            let context = HLSAbrTests.context(levels: HLSAbrTests.goldenLevels(c.levelSet), maxAutoLevel: c.maxAutoLevel, lastLoadedLevel: c.lastLoaded < 0 ? nil : c.lastLoaded, currentSegmentDuration: HLSJSGoldens.segmentDuration)
-            let result = HLSAbr.findBestLevel(context, bandwidth: c.bandwidth, minAutoLevel: 0, maxAutoLevel: c.maxAutoLevel, bufferStarvationDelay: c.bufferStarvationDelay, maxStarvationDelay: c.maxStarvationDelay, bandwidthFactor: c.bandwidthFactor, upFactor: c.upFactor) ?? -1
-            if result != c.expected {
-                mismatches += 1
-                if mismatches <= 10 {
-                    XCTFail("\(c): got \(result)")
-                }
+        for one in cases {
+            guard let message = failure(one) else { continue }
+            mismatches += 1
+            if mismatches <= 10 {
+                XCTFail(message)
             }
         }
         XCTAssertEqual(mismatches, 0)
     }
     
+    func testFindBestLevelMatchesHLSJSGoldens() {
+        let cases = HLSAbrTests.findBestLevelCases.filter(\.detailsLoaded)
+        XCTAssertGreaterThan(cases.count, 200)
+        assertGoldens(cases) { c in
+            let context = HLSAbrTests.context(levels: HLSAbrTests.goldenLevels(c.levelSet), maxAutoLevel: c.maxAutoLevel, lastLoadedLevel: c.lastLoaded < 0 ? nil : c.lastLoaded, currentSegmentDuration: HLSJSGoldens.segmentDuration)
+            let result = HLSAbr.findBestLevel(context, bandwidth: c.bandwidth, minAutoLevel: 0, maxAutoLevel: c.maxAutoLevel, bufferStarvationDelay: c.bufferStarvationDelay, maxStarvationDelay: c.maxStarvationDelay, bandwidthFactor: c.bandwidthFactor, upFactor: c.upFactor) ?? -1
+            return result == c.expected ? nil : "\(c): got \(result)"
+        }
+    }
+    
     func testNextAutoLevelMatchesHLSJSGoldens() {
         let cases = HLSAbrTests.nextAutoLevelCases.filter(\.detailsLoaded)
         XCTAssertGreaterThan(cases.count, 40)
-        var mismatches = 0
-        for c in cases {
+        assertGoldens(cases) { c in
             let context = HLSAbrTests.context(levels: HLSAbrTests.goldenLevels(c.levelSet), maxAutoLevel: c.maxAutoLevel, lastLoadedLevel: c.lastLoaded, currentSegmentDuration: HLSJSGoldens.segmentDuration, bufferStarvationDelay: c.bufferStarvationDelay)
             let result = HLSAbr.nextAutoLevel(context, estimate: c.bandwidth, currentLoadLevel: c.lastLoaded)
-            if result != c.expected {
-                mismatches += 1
-                if mismatches <= 10 {
-                    XCTFail("\(c): got \(result)")
-                }
-            }
+            return result == c.expected ? nil : "\(c): got \(result)"
         }
-        XCTAssertEqual(mismatches, 0)
     }
     
     private static func variedContext(_ r: [Double], bufferStarvationDelay: Double) -> HLSAbrContext {
@@ -123,43 +121,28 @@ final class HLSAbrTests: XCTestCase {
     func testFindBestLevelMatchesHLSJSGoldensOverVariedLevels() {
         let rows = HLSAbrTests.rows(HLSJSGoldens.findBestLevelVariedTable)
         XCTAssertGreaterThan(rows.count, 200)
-        var mismatches = 0
-        for r in rows {
+        assertGoldens(rows) { r in
             let context = HLSAbrTests.variedContext(r, bufferStarvationDelay: r[5])
             let result = HLSAbr.findBestLevel(context, bandwidth: r[3], minAutoLevel: 0, maxAutoLevel: Int(r[2]), bufferStarvationDelay: r[5], maxStarvationDelay: r[6], bandwidthFactor: 0.95, upFactor: 0.7) ?? -1
-            if result != Int(r[7]) {
-                mismatches += 1
-                if mismatches <= 10 {
-                    XCTFail("\(r): got \(result)")
-                }
-            }
+            return result == Int(r[7]) ? nil : "\(r): got \(result)"
         }
-        XCTAssertEqual(mismatches, 0)
     }
     
     func testNextAutoLevelMatchesHLSJSGoldensOverVariedLevels() {
         let rows = HLSAbrTests.rows(HLSJSGoldens.nextAutoLevelVariedTable)
         XCTAssertGreaterThan(rows.count, 100)
-        var mismatches = 0
-        for r in rows {
+        assertGoldens(rows) { r in
             let context = HLSAbrTests.variedContext(r, bufferStarvationDelay: r[5])
             let result = HLSAbr.nextAutoLevel(context, estimate: r[3], currentLoadLevel: Int(r[4]))
-            if result != Int(r[6]) {
-                mismatches += 1
-                if mismatches <= 10 {
-                    XCTFail("\(r): got \(result)")
-                }
-            }
+            return result == Int(r[6]) ? nil : "\(r): got \(result)"
         }
-        XCTAssertEqual(mismatches, 0)
     }
     
     func testAbandonDecisionMatchesHLSJSGoldens() {
         let rows = HLSAbrTests.rows(HLSJSGoldens.abandonTable)
         XCTAssertGreaterThan(rows.count, 250)
         var abandons = 0
-        var mismatches = 0
-        for r in rows {
+        assertGoldens(rows) { r in
             let fragLevel = Int(r[1])
             let duration = r[2]
             let variant = Int(r[8])
@@ -190,15 +173,9 @@ final class HLSAbrTests: XCTestCase {
                 abandons += 1
                 matches = matches && abs(decision.estimator.estimate - r[11]) <= 1e-6 * max(1.0, r[11])
             }
-            if !matches {
-                mismatches += 1
-                if mismatches <= 10 {
-                    XCTFail("\(r): got level \(decision?.level ?? -1) reset \(decision?.resetEstimateTo ?? 0.0) estimate \(decision?.estimator.estimate ?? 0.0)")
-                }
-            }
+            return matches ? nil : "\(r): got level \(decision?.level ?? -1) reset \(decision?.resetEstimateTo ?? 0.0) estimate \(decision?.estimator.estimate ?? 0.0)"
         }
         XCTAssertGreaterThan(abandons, 100)
-        XCTAssertEqual(mismatches, 0)
     }
     
     func testLevelWithoutPlaylistIsNeverSelected() {
