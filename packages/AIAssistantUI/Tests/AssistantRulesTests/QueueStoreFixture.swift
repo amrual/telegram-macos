@@ -17,16 +17,6 @@ struct QueueOffer: AssistantQueueOffer, Equatable {
     let after: String
     var turn: String?
     var change: QueueChange?
-
-    init(after: String) {
-        self.after = after
-    }
-
-    init(after: String, turn: String?, change: QueueChange? = nil) {
-        self.after = after
-        self.turn = turn
-        self.change = change
-    }
 }
 
 struct QueueDelivery: AssistantQueueDelivery, Equatable {

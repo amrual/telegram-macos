@@ -262,11 +262,6 @@ struct ChatLoomDrawnService {
             return .registered(registered)
         }
     }
-
-    init(kind: Kind, families: ChatLoomBubbleFamilies = [.service]) {
-        self.kind = kind
-        self.families = families
-    }
 }
 
 extension ChatLoomDrawnRows {

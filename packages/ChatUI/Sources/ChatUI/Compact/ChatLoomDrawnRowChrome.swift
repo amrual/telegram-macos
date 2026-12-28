@@ -177,8 +177,8 @@ struct ChatLoomDrawnRowChrome {
     var factCheck: LoomRecord?
     var regions: [(region: ChatLoomTextBubble.Region, frame: CGRect)] = []
     var families: ChatLoomBubbleFamilies = []
-    var stamp: CGRect = .zero
     weak var account: Account?
+    var stamp: CGRect = .zero
 
     var texts: [DrawnText] {
         parts.map { part in
@@ -456,12 +456,6 @@ struct ChatLoomDrawnRowChrome {
             let origin = frame.offsetBy(dx: -1, dy: 0).focus(layout.layoutSize).origin
             parts.append(.init(suffix: "ce", text: .init(layout, drawingSize: layout.layoutSize, origin: origin), region: .effect))
         }
-    }
-
-    init(families: ChatLoomBubbleFamilies = [], account: Account? = nil, stamp: CGRect = .zero) {
-        self.families = families
-        self.account = account
-        self.stamp = stamp
     }
 }
 
