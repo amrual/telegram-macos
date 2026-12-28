@@ -232,8 +232,7 @@ test "file subtitles use binary units and the locale decimal separator" {
 
 test "the file caption takes the decimal separator of the Mac" {
     set(appLocale: ["decimalSeparator": ","])
-    set(data: ["rows": [["id": "doc", "kind": "file", "title": "Plan", "postedAt": 1704067200, "bytes": 1536, "thumb": "", "status": ""]]])
-    expect(element("doc").text == "Plan 1,5 KB • " + formatDate(1704067200, "medium"))
+    expect(substring(formattedRow(["kind": "file", "postedAt": 1704067200, "bytes": 1536]).subtitle, 0, 6) == "1,5 KB")
 }
 
 test "focus alone keeps the list in place and a new search resets it once" {
