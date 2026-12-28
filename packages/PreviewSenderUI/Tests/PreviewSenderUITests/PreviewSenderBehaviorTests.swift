@@ -1,6 +1,5 @@
 import Foundation
 import LoomUI
-import Postbox
 import PlatformServices; import LoomCore; import Colors
 import TelegramCore
 import TelegramMediaResources
@@ -11,7 +10,7 @@ import XCTest
 final class PreviewSenderBehaviorTests: XCTestCase {
     private func makeImage(id: Int64 = 1) -> TelegramMediaImage {
         TelegramMediaImage(
-            imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: id),
+            imageId: EngineMedia.Id(namespace: Namespaces.Media.LocalImage, id: id),
             representations: [],
             immediateThumbnailData: nil,
             reference: nil,
@@ -27,7 +26,7 @@ final class PreviewSenderBehaviorTests: XCTestCase {
         attributes: [TelegramMediaFileAttribute] = []
     ) -> TelegramMediaFile {
         TelegramMediaFile(
-            fileId: MediaId(namespace: Namespaces.Media.LocalFile, id: id),
+            fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: id),
             partialReference: nil,
             resource: resource,
             previewRepresentations: [],

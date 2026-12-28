@@ -44,7 +44,7 @@ private struct PreviewSenderMediaState: Equatable {
     var medias: [Media]
     var editedData: [URL: OpaqueEditedImageData]
     var renderingPreviews: [URL: LoomPixelImage]
-    var originals = PreviewSenderOriginals<MediaId, Media>()
+    var originals = PreviewSenderOriginals<EngineMedia.Id, Media>()
 
     var shown: [Media] { medias.map { originals.shown($0, id: $0.id) } }
     var isPreparing: Bool { medias.contains(where: isWaiting) }
@@ -115,7 +115,7 @@ private struct PreviewSenderPreparedMedia: Comparable {
 func originalPicture(_ url: URL, size: CGSize) -> TelegramMediaImage {
     let path = url.followingLinks.path, id = Int64.random(in: .min ... .max)
     let resource = LocalFileReferenceMediaResource(localFilePath: path, randomId: Int64.random(in: .min ... .max), isUniquelyReferencedTemporaryFile: false, size: fileSize(path))
-    return TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: id), representations: [TelegramMediaImageRepresentation(dimensions: PixelDimensions(size), resource: resource, progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false)], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+    return TelegramMediaImage(imageId: EngineMedia.Id(namespace: Namespaces.Media.LocalImage, id: id), representations: [TelegramMediaImageRepresentation(dimensions: PixelDimensions(size), resource: resource, progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false)], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
 }
 
 func previewArchive(id: UInt32, files: [URL]) -> ArchiverSenderContainer {
@@ -942,7 +942,7 @@ private final class PreviewSenderSession {
                     continue
                 }
                 let messages = indices.map { index in
-                    Message(shown[index], stableId: UInt32(index), messageId: MessageId(peerId: PeerId(0), namespace: 0, id: MessageId.Id(index)))
+                    Message(shown[index], stableId: UInt32(index), messageId: EngineMessage.Id(peerId: EnginePeer.Id(0), namespace: 0, id: EngineMessage.Id.Id(index)))
                 }
                 let item = MediaGroupPreviewRowItem(
                     initialSize,
