@@ -136,8 +136,6 @@ final class PeerMediaListSource: LoomPageBackend {
         switch read.fields {
         case .sharedMedia:
             return subscribe(profileTheme: profileTheme, analyticsContext: analyticsContext, update: { emit(LoomAppDataUpdate($0)) })
-        case .mediaSensitivity:
-            return sharedMediaSensitivity(context, emit)
         default:
             return nil
         }
@@ -472,8 +470,7 @@ final class PeerMediaListSource: LoomPageBackend {
         }
     }
 
-    private func focus(_ id: MessageId, gallery: Bool, scroll: Bool = true) {
-        let state: TableScrollState = scroll ? .center(id: 0, innerId: nil, animated: false, focus: .init(focus: gallery), inset: 0) : .none(liveUpdate: false)
-        interaction.focusMessageId(nil, .init(messageId: id, string: nil), state)
+    private func focus(_ id: MessageId, gallery: Bool) {
+        interaction.focusMessageId(nil, .init(messageId: id, string: nil), .center(id: 0, innerId: nil, animated: false, focus: .init(focus: gallery), inset: 0))
     }
 }
