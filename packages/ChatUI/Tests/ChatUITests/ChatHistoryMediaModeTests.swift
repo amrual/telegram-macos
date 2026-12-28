@@ -115,6 +115,42 @@ final class ChatHistoryMediaModeTests: ChatHistoryHooksTestCase {
         }
     }
 
+    func testAScreenReaderPressesWhatAPointerPressesInAMessage() throws {
+        applyMacEnglishStrings()
+        let platform = Platform.current
+        Platform.install(Platform.headless(accessibility: DesktopAccessibility(source: RunningScreenReader(), deliver: { $0() })))
+        defer { Platform.install(platform) }
+        try cardContext { context, peer, interaction in
+            defer { context.contentConfig = .default }
+            context.contentConfig.sensitiveContentEnabled = false
+            let code = "let answer = 42"
+            let adult = cardMessage(id: 1, chat: peer, media: [quotedPhoto]).withUpdatedAttributes([RestrictedContentMessageAttribute(rules: [.init(platform: "all", reason: "sensitive", text: "18+")])])
+            let reply = plainTextMessage(chat: peer, id: 2, text: code, replyTo: adult)
+            let coded = reply.withUpdatedAttributes(reply.attributes + [TextEntitiesMessageAttribute(entities: [.init(range: 0 ..< code.utf16.count, type: .Pre(language: "swift"))])])
+            var revealed: [MessageId] = []
+            interaction.revealMedia = { revealed.append($0.id) }
+            let frame = CGRect(x: 0, y: 0, width: 460, height: 700), window = UITestBootstrap.window(size: frame.size, deferred: false)
+            defer { window.close() }
+            let model = ChatLoomHistoryModel(frame: frame)
+            let host = try XCTUnwrap(ChatLoomHistoryListHost(model: model, context: context, environment: LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }, bubbleShape: .direct))
+            window.mount(model.container)
+            let rows = prepareRows([coded, adult].map { bubbleTestEntry($0, isRead: false) }, interaction: interaction)
+            model.merge(with: ChatHistoryTransition(deleted: [], inserted: rows.enumerated().map { ($0.offset, $0.element) }, updated: [], state: .down(false)))
+            let view = try XCTUnwrap(host.list.loomView), native = try XCTUnwrap(host.list.interaction.native)
+            view.updateNow()
+            native.refresh(animated: false)
+            var offered: [String] = []
+            for row in rows {
+                let key = host.list.key(for: row)
+                let names = view.element(id: "m\(key)").map(LoomNamedAction.offered(by:))?.map(\.name) ?? []
+                offered += names
+                if let open = names.firstIndex(of: "Open") { native.performAccessibilityAction(key: key, index: open) }
+            }
+            XCTAssertTrue(["Copy", "Show Message", "Open"].allSatisfy(offered.contains), "\(offered)")
+            XCTAssertEqual(revealed, [adult.id])
+        }
+    }
+
     private func shortTexts(of message: Message, pinned: Message, context: any AccountContextProtocol) -> [String] {
         let reply = ReplyModel(message: nil, replyMessageId: message.id, context: context, replyMessage: message)
         let found = InputContextLoomRecordCache().rows([.message(message)], kind: "inline", context: context, appearance: Appearance(language: appCurrentLanguage, presentation: theme), width: 400)
@@ -451,4 +487,10 @@ class MediaModeTestContext: AccountContextProtocol, SharedAccountContextProtocol
     func endCurrentCall() -> Signal<Bool, NoError> { .single(false) }
     func endGroupCall(terminate: Bool) -> Signal<Bool, NoError> { .single(false) }
     func updateStatusBarImage(_ image: LoomPixelImage?, isTemplate: Bool) {}
+}
+
+private final class RunningScreenReader: DesktopAccessibilitySource {
+    func currentState() -> DesktopAccessibilityState { DesktopAccessibilityState(screenReaderEnabled: true) }
+    func observeChanges(_: @escaping () -> Void) -> PlatformObservation { PlatformBlockObservation {} }
+    func announce(_: String) {}
 }
