@@ -199,6 +199,14 @@ public extension ChatMessageAccessibility {
                 return .file(name: file.fileName, size: file.size)
             }
             if let todo = media as? TelegramMediaTodo {
+                func concealed(_ text: String, _ entities: [MessageTextEntity]) -> String {
+                    let concealed = NSMutableString(string: text)
+                    let covered = entities.filter { $0.type == .Spoiler }.flatMap { $0.range.clamped(to: 0 ..< concealed.length) }
+                    for range in IndexSet(covered).rangeView.reversed() {
+                        concealed.replaceCharacters(in: NSRange(location: range.lowerBound, length: range.count), with: "\u{FFFC}")
+                    }
+                    return concealed as String
+                }
                 return .checklist(title: concealed(todo.text, todo.textEntities), group: todo.flags.contains(.othersCanComplete), tasks: todo.items.map { item in
                     (concealed(item.text, item.entities), todo.completions.contains { $0.id == item.id })
                 })
@@ -234,15 +242,6 @@ public extension ChatMessageAccessibility {
         default:
             return message.text.isEmpty ? nil : message.shownText.text
         }
-    }
-
-    private static func concealed(_ text: String, _ entities: [MessageTextEntity]) -> String {
-        let concealed = NSMutableString(string: text)
-        let covered = entities.filter { $0.type == .Spoiler }.flatMap { $0.range.clamped(to: 0 ..< concealed.length) }
-        for range in IndexSet(covered).rangeView.reversed() {
-            concealed.replaceCharacters(in: NSRange(location: range.lowerBound, length: range.count), with: "\u{FFFC}")
-        }
-        return concealed as String
     }
 
     static func isConsumable(_ kind: Kind) -> Bool {
