@@ -12,16 +12,15 @@ public struct SubmittedEdit {
 
         public init(account: PeerId, location: ChatLocation, mode: ChatMode) {
             (self.account, peer, thread, contents) = (account, location.peerId, location.threadId, mode.customChatContents?.kind)
-            switch mode {
-            case .thread, .preview: self.mode = .history
-            default: self.mode = contents == nil && mode.customChatLink == nil ? mode : nil
-            }
+            let standardMode: ChatMode? = contents == nil && mode.customChatLink == nil ? mode : nil
+            self.mode = mode.threadMode != nil || mode == .preview ? .history : standardMode
         }
 
         public init(account: PeerId, peer: PeerId, thread: Int64?) { (self.account, self.peer, self.thread, mode, contents) = (account, peer, thread, .history, nil) }
     }
 
-    let number: Int, edit: ChatEditState, place: Place, composer: ChatInterfaceState
+    enum Version: Equatable { case submitted(Int), open }
+    let version: Version, edit: ChatEditState, place: Place, composer: ChatInterfaceState
 
     func fits(_ now: ChatInterfaceState) -> Bool {
         now.editState == nil && (now.suggestPost == nil || now.suggestPost == composer.draftOffer)
@@ -56,7 +55,7 @@ public final class RefusedEdits {
 
     public static let shared = RefusedEdits()
 
-    private var waiting: [SubmittedEdit] = [], newest: [Key: Int] = [:], number = 0, restored: Set<PeerId> = []
+    private var waiting: [SubmittedEdit] = [], newest: [Key: SubmittedEdit.Version] = [:], number = 0, restored: Set<PeerId> = []
     private let count = ValuePromise(0, ignoreRepeated: false)
     public var changes: Signal<Int, NoError> { count.get() }
 
@@ -65,15 +64,15 @@ public final class RefusedEdits {
     public func submit(_ edit: ChatEditState, in place: SubmittedEdit.Place, over composer: ChatInterfaceState) -> SubmittedEdit {
         take(edit.message.id, account: place.account)
         number += 1
-        newest[Key(account: place.account, message: edit.message.id)] = number
-        return SubmittedEdit(number: number, edit: edit.withUpdatedLoadingState(.none), place: place, composer: composer)
+        newest[Key(account: place.account, message: edit.message.id)] = .submitted(number)
+        return SubmittedEdit(version: .submitted(number), edit: edit.withUpdatedLoadingState(.none), place: place, composer: composer)
     }
 
     public func refuse(_ refused: SubmittedEdit) -> Bool? {
         guard isNewest(refused) else { return nil }
         waiting.append(refused)
         count.set(waiting.count)
-        return !waiting.contains { $0.number == refused.number }
+        return !waiting.contains { $0.version == refused.version }
     }
 
     public func next(in place: SubmittedEdit.Place, over composer: ChatInterfaceState) -> Message? {
@@ -81,10 +80,12 @@ public final class RefusedEdits {
     }
 
     @discardableResult public func take(_ message: MessageId, account: PeerId) -> SubmittedEdit? {
-        waiting.firstIndex { $0.edit.message.id == message && $0.place.account == account }.map { waiting.remove(at: $0) }
+        guard let index = waiting.firstIndex(where: { $0.edit.message.id == message && $0.place.account == account }) else { return nil }
+        newest[Key(account: account, message: message)] = .open
+        return waiting.remove(at: index)
     }
 
-    private func isNewest(_ edit: SubmittedEdit) -> Bool { newest[Key(account: edit.place.account, message: edit.edit.message.id)] == edit.number }
+    private func isNewest(_ edit: SubmittedEdit) -> Bool { newest[Key(account: edit.place.account, message: edit.edit.message.id)] == edit.version }
 
     public func keep(_ submitted: SubmittedEdit, in postbox: Postbox) {
         guard submitted.place.mode == .history else { return }
