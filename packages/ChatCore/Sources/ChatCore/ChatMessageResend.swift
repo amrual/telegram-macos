@@ -5,13 +5,13 @@ import TelegramCore
 import TelegramUtils
 
 private extension TelegramEngine {
-    func failedMessage(_ id: MessageId) -> Signal<(String?, Peer?)?, NoError> {
-        account.postbox.transaction { transaction -> (String?, Peer?)? in
+    func failedMessage(_ id: MessageId) -> Signal<(String?, EnginePeer?)?, NoError> {
+        account.postbox.transaction { transaction -> (String?, EnginePeer?)? in
             guard let group = transaction.getMessageFailedGroup(id), !group.isEmpty else { return nil }
             let code = group.first(where: { $0.id == id })?.attributes.lazy.compactMap {
                 ($0 as? OutgoingMessageInfoAttribute)?.sendErrorCode
             }.first
-            return (code, transaction.getPeer(id.peerId))
+            return (code, transaction.getPeer(id.peerId).map(EnginePeer.init))
         }
     }
 

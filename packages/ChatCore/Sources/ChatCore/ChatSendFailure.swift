@@ -1,15 +1,15 @@
 import LoomCore
-import Postbox
 import TelegramCore
 import TelegramUtils
 
 public enum ChatSendFailure {
     private static let document = ChatPresentationDocument("chat.send-failure")
 
-    public static func spec(code: String?, peer: Peer?, resend: Bool = false) -> LoomRecord? {
+    public static func spec(code: String?, peer: EnginePeer?, resend: Bool = false) -> LoomRecord? {
+        let value = peer?._asPeer()
         var facts: [String: Value] = [
-            "channel": .bool(peer?.isChannel == true),
-            "peer": .string(peer?.compactDisplayTitle ?? ""),
+            "channel": .bool(value?.isChannel == true),
+            "peer": .string(value?.compactDisplayTitle ?? ""),
         ]
         if let code {
             facts["code"] = .string(code)
