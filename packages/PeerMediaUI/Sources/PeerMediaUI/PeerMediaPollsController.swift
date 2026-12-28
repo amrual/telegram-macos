@@ -2,7 +2,6 @@ import FeatureNavigation
 import AppAnalytics
 import ChatHistoryModel
 import InputDataUI
-import Postbox
 import SwiftSignalKit
 import TelegramContext
 

@@ -16,7 +16,7 @@ import InputDataUI
 public protocol PeerMediaChatRowsHost: AnyObject {
     var referencePresentation: TelegramPresentationTheme? { get set }
     var configuration: LoomScreenConfiguration? { get }
-    func attach(window: PlatformWindow, vote: @escaping (MessageId, [Data], Bool) -> Void, closePoll: @escaping (MessageId) -> Void, revealMedia: @escaping (Message) -> Void)
+    func attach(window: PlatformWindow, vote: @escaping (EngineMessage.Id, [Data], Bool) -> Void, closePoll: @escaping (EngineMessage.Id) -> Void, revealMedia: @escaping (Message) -> Void)
     func detach(window: PlatformWindow?)
     func updateMainPeer(_ peer: Peer?)
     func update(_ entries: [ChatHistoryEntry]) -> [Value]
@@ -28,7 +28,7 @@ private final class PlaceholderPeerMediaChatRowsHost: PeerMediaChatRowsHost {
     var referencePresentation: TelegramPresentationTheme?
     var configuration: LoomScreenConfiguration? { nil }
 
-    func attach(window: PlatformWindow, vote: @escaping (MessageId, [Data], Bool) -> Void, closePoll: @escaping (MessageId) -> Void, revealMedia: @escaping (Message) -> Void) {}
+    func attach(window: PlatformWindow, vote: @escaping (EngineMessage.Id, [Data], Bool) -> Void, closePoll: @escaping (EngineMessage.Id) -> Void, revealMedia: @escaping (Message) -> Void) {}
     func detach(window: PlatformWindow?) {}
     func updateMainPeer(_ peer: Peer?) {}
     func update(_ entries: [ChatHistoryEntry]) -> [Value] { [] }
@@ -55,7 +55,7 @@ final class PeerMediaTab: LoomBoundLibrary {
         } else if arguments.id == "peermedia.savedmessages" {
             let history = SavedMessagesHistory(context: context, peerId: peerId, isEmbeddedInProfile: embedded, profileTheme: theme, analyticsContext: origin)
             configuration = history.driver.configuration(search: history.search)
-        } else if let interaction: ChatInteraction = arguments.native("interaction"), let tags: MessageTags = arguments.native("tags") {
+        } else if let interaction: ChatInteraction = arguments.native("interaction"), let tags: EngineMessage.Tags = arguments.native("tags") {
             if arguments.id == "peermedia.photos" {
                 configuration = photosTab(context, interaction, arguments.native("thread"), peerId, tags, embedded, theme)
             } else {

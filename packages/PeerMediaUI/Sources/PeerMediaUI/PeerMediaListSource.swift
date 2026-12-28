@@ -29,7 +29,7 @@ func sharedMediaSensitivity(_ context: any AccountContextProtocol, _ emit: @esca
 }
 
 
-func listTab(_ context: any AccountContextProtocol, _ peerId: PeerId, _ threadInfo: ThreadInfo?, _ tags: MessageTags, _ chatInteraction: ChatInteraction, _ profileTheme: Signal<ProfileColors?, NoError>, _ analyticsContext: AnalyticsContext) -> LoomScreenConfiguration? {
+func listTab(_ context: any AccountContextProtocol, _ peerId: EnginePeer.Id, _ threadInfo: ThreadInfo?, _ tags: EngineMessage.Tags, _ chatInteraction: ChatInteraction, _ profileTheme: Signal<ProfileColors?, NoError>, _ analyticsContext: AnalyticsContext) -> LoomScreenConfiguration? {
     let search = PeerMediaSearch()
     let list = PeerMediaListSource(context: context, peerId: peerId, threadInfo: threadInfo, tags: tags, interaction: chatInteraction, search: search, profileTheme: profileTheme, analyticsContext: analyticsContext)
     return LoomScreenConfiguration(state: ["session": .string("shared")], layers: list.videoLayer, images: list.presentation.images, configure: {
@@ -77,9 +77,9 @@ final class PeerMediaListSource: LoomPageBackend {
     }
 
     let context: any AccountContextProtocol
-    let peerId: PeerId
+    let peerId: EnginePeer.Id
     let threadInfo: ThreadInfo?
-    let tags: MessageTags
+    let tags: EngineMessage.Tags
     let interaction: ChatInteraction
     let search: PeerMediaSearch
     let presentation: PeerMediaListPresentation
@@ -120,7 +120,7 @@ final class PeerMediaListSource: LoomPageBackend {
         }
     }
 
-    init(context: any AccountContextProtocol, peerId: PeerId, threadInfo: ThreadInfo?, tags: MessageTags, interaction: ChatInteraction, search: PeerMediaSearch, profileTheme: Signal<ProfileColors?, NoError>, analyticsContext: AnalyticsContext) {
+    init(context: any AccountContextProtocol, peerId: EnginePeer.Id, threadInfo: ThreadInfo?, tags: EngineMessage.Tags, interaction: ChatInteraction, search: PeerMediaSearch, profileTheme: Signal<ProfileColors?, NoError>, analyticsContext: AnalyticsContext) {
         self.context = context
         self.peerId = peerId
         self.threadInfo = threadInfo
@@ -427,8 +427,8 @@ final class PeerMediaListSource: LoomPageBackend {
         guard !interaction.presentation.isSelecting, let message = rows[key], let file = message.file else { return }
         if message.containsSecretMedia, !message.id.peerId.isSecretChat { return focus(message.id, gallery: false) }
         let controller: APController = file.isMusic
-            ? APChatMusicController(context: context, chatLocationInput: location, isScheduled: mode == .scheduled, index: MessageIndex(message), baseRate: FastSettings.playingMusicRate, volume: FastSettings.volumeRate, messages: [])
-            : APChatController(context: context, chatLocationInput: location, isScheduled: mode == .scheduled, index: MessageIndex(message), baseRate: FastSettings.playingRate, volume: FastSettings.volumeRate, voice: true)
+            ? APChatMusicController(context: context, chatLocationInput: location, isScheduled: mode == .scheduled, index: EngineMessage.Index(message), baseRate: FastSettings.playingMusicRate, volume: FastSettings.volumeRate, messages: [])
+            : APChatController(context: context, chatLocationInput: location, isScheduled: mode == .scheduled, index: EngineMessage.Index(message), baseRate: FastSettings.playingRate, volume: FastSettings.volumeRate, voice: true)
         interaction.inlineAudioPlayer(controller)
         controller.start()
     }

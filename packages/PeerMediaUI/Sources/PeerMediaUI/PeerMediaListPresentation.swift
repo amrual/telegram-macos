@@ -22,7 +22,7 @@ import TelegramUtils
 final class PeerMediaListPresentation {
     let images: LoomMediaImages
     private let context: any AccountContextProtocol
-    private let tags: MessageTags
+    private let tags: EngineMessage.Tags
     private var artwork = ArtworkChanges<LoomMediaImages.Item>()
     private var chromeCache = PeerMediaListChromeCache()
     private var lastPeer: Peer?
@@ -80,7 +80,7 @@ final class PeerMediaListPresentation {
         }
     }
 
-    init(context: any AccountContextProtocol, tags: MessageTags) {
+    init(context: any AccountContextProtocol, tags: EngineMessage.Tags) {
         self.context = context
         self.tags = tags
         images = LoomMediaImages(fallback: (context as? LoomUIContextProviding)?.loomImages)
@@ -284,7 +284,7 @@ final class PeerMediaListPresentation {
     }
 
     static func staticImageItem(_ image: LoomPixelImage) -> LoomMediaImages.Item {
-        let marker = TelegramMediaImage(imageId: MediaId(namespace: 0, id: 0), representations: [], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+        let marker = TelegramMediaImage(imageId: EngineMedia.Id(namespace: 0, id: 0), representations: [], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
         return .init(media: marker, dimensions: nil, placeholder: image, signal: { _ in .complete() })
     }
 
@@ -308,7 +308,7 @@ struct PeerMediaListChromeCache {
     mutating func prepare(
         theme: TelegramPresentationTheme,
         profile: ProfileColors?,
-        tags: MessageTags,
+        tags: EngineMessage.Tags,
         scale: CGFloat = System.backingScale,
         artwork: inout PeerMediaListPresentation.ArtworkChanges<LoomMediaImages.Item>
     ) -> (changed: Bool, revision: Int, baseRecord: [String: Value]) {
@@ -325,14 +325,14 @@ struct PeerMediaListChromeCache {
         return (changed, revision, snapshot?.baseRecord ?? [:])
     }
 
-    func dateRow(id: MessageId, timestamp: Int32) -> Value {
+    func dateRow(id: EngineMessage.Id, timestamp: Int32) -> Value {
         .record(["id": .string("date_" + LoomMediaImages.key(id)), "kind": .string("date"), "timestamp": .int(Int(timestamp))])
     }
 
     private func buildSnapshot(
         theme: TelegramPresentationTheme,
         profile: ProfileColors?,
-        tags: MessageTags,
+        tags: EngineMessage.Tags,
         revision: Int,
         artwork: inout PeerMediaListPresentation.ArtworkChanges<LoomMediaImages.Item>
     ) -> Snapshot {

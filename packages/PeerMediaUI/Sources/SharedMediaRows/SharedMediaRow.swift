@@ -9,7 +9,7 @@ import TelegramRust
 public enum SharedMediaRow: String {
     case file, link, music, voice
 
-    public init(_ tags: MessageTags) {
+    public init(_ tags: EngineMessage.Tags) {
         switch tags {
         case .file: self = .file
         case .webPage: self = .link

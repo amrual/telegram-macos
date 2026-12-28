@@ -12,8 +12,8 @@ import ChatModeTypes
 import TelegramTheme
 
 enum PeerMediaSharedEntryStableId: Hashable {
-    case messageId(MessageId)
-    case date(MessageIndex)
+    case messageId(EngineMessage.Id)
+    case date(EngineMessage.Index)
 }
 
 public enum PeerMediaRowPosition: String {
@@ -26,7 +26,7 @@ public enum PeerMediaRowPosition: String {
 
 public enum PeerMediaSharedEntry {
     case messageEntry(Message, PeerMediaRowPosition)
-    case date(MessageIndex)
+    case date(EngineMessage.Index)
 
     public var stableId: AnyHashable {
         switch self {
@@ -70,11 +70,11 @@ public enum PeerMediaUpdateState {
 struct PeerMediaUpdate {
     let messages: [Message]
     let updateType: PeerMediaUpdateState
-    let earlierId: MessageIndex?
+    let earlierId: EngineMessage.Index?
     let automaticDownload: AutomaticMediaDownloadSettings
     let searchState: SearchState
 
-    init(messages: [Message] = [], updateType: PeerMediaUpdateState = .loading, earlierId: MessageIndex? = nil, automaticDownload: AutomaticMediaDownloadSettings = .defaultSettings, searchState: SearchState = SearchState(state: .None, request: nil), contentSettings: ContentSettings = ContentSettings.default) {
+    init(messages: [Message] = [], updateType: PeerMediaUpdateState = .loading, earlierId: EngineMessage.Index? = nil, automaticDownload: AutomaticMediaDownloadSettings = .defaultSettings, searchState: SearchState = SearchState(state: .None, request: nil), contentSettings: ContentSettings = ContentSettings.default) {
         self.messages = messages.filter { $0.restrictedText(contentSettings) == nil }
         self.updateType = updateType
         self.earlierId = earlierId
