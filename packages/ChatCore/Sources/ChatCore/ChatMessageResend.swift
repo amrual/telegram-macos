@@ -5,13 +5,13 @@ import TelegramCore
 import TelegramUtils
 
 private extension TelegramEngine {
-    func failedMessage(_ id: MessageId) -> Signal<(String?, EnginePeer?)?, NoError> {
-        account.postbox.transaction { transaction -> (String?, EnginePeer?)? in
+    func failedMessage(_ id: MessageId) -> Signal<(String?, Peer?)?, NoError> {
+        account.postbox.transaction { transaction -> (String?, Peer?)? in
             guard let group = transaction.getMessageFailedGroup(id), !group.isEmpty else { return nil }
             let code = group.first(where: { $0.id == id })?.attributes.lazy.compactMap {
                 ($0 as? OutgoingMessageInfoAttribute)?.sendErrorCode
             }.first
-            return (code, transaction.getPeer(id.peerId).map(EnginePeer.init))
+            return (code, transaction.getPeer(id.peerId))
         }
     }
 
@@ -35,7 +35,7 @@ extension ChatInteraction {
         }
         _ = (engine.failedMessage(id) |> deliverOnMainQueue).start(next: { [weak self] result in
             guard let self, let (code, peer) = result else { return }
-            let spec = ChatSendFailure.spec(code: code, peer: peer, resend: true)
+            let spec = ChatSendFailure.spec(code: code, peer: peer.map { ($0.isChannel, $0.compactDisplayTitle) }, resend: true)
             let retry = spec?["retry"]?.isTruthy != false
             LoomAppUI.ask(spec?["text"]?.asString ?? "", title: spec?["title"]?.asString, ok: spec?["ok"]?.asString,
                           third: retry ? spec?["third"]?.asString : nil, for: self.interactionContext.window) { answer in

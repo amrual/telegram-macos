@@ -6,13 +6,12 @@ public enum ChatWalletSendRecipient {
 }
 
 public func chatWalletTransferRecipient(chatPeer: EnginePeer?, accountPeerId: EnginePeer.Id, peerAddress: String, normalizeAddress: (String) -> String?) -> ChatWalletSendRecipient? {
-    guard case let .user(user)? = chatPeer, user.id.namespace == Namespaces.Peer.CloudUser else {
+    guard let peer = chatPeer, case let .user(user) = peer, user.id.namespace == Namespaces.Peer.CloudUser else {
         return nil
     }
     if user.id.isTelegramNotifications {
         return normalizeAddress(peerAddress).map(ChatWalletSendRecipient.address)
     }
-    let peer = EnginePeer(user)
     guard user.id != accountPeerId, !peer.isService, !peer.isDeleted, user.botInfo == nil, !user.flags.contains(.isSupport) else {
         return nil
     }
