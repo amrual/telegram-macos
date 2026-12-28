@@ -891,16 +891,6 @@ final class EditImageCanvasArea {
         }
     }
 
-    func drop(pasteboard name: String) {
-        let pasteboard = Platform.current.pasteboard(named: name)
-        guard isolatedImagePasteboardHasImage(pasteboard) else { return }
-        isolatedImage(pasteboard: pasteboard) { [weak self] image in
-            guard let self, self.window != nil,
-                  let image else { return }
-            self.session?.addSticker(image)
-        }
-    }
-
     func makeSnapshot(image: LoomPixelImage, state: EditImageCanvasState) -> LoomPixelImage? {
         let size = contentFrame.size
         guard size.width > 0, size.height > 0 else { return nil }

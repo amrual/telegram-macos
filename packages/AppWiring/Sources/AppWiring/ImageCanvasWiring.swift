@@ -1,4 +1,5 @@
 import ChatCore
+import ChatInputPanel
 import EntertainmentUI
 import Foundation
 import FoundationUtils
@@ -16,6 +17,7 @@ import TelegramUtils
 
 func installImageCanvasActions() {
     AppActions.register(.imageCanvasMakeStickerPicker) { context, _ in ImageCanvasStickerPickerImpl(context: context) }
+    AppActions.register(.avatarEditorPasteboardUrls) { context, board in InputPasteboardParser.getPasteboardUrls(board, context: context) }
 }
 
 private final class ImageCanvasEntertainment {

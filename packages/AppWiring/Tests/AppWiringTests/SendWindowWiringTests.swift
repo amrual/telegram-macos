@@ -8,6 +8,7 @@ import ImageCanvasUI
 import LoomCore
 import InputDataUI
 import LoomUI
+import PlatformServices
 import Postbox
 import PreviewSenderUI
 import SwiftSignalKit
@@ -164,6 +165,12 @@ final class SendWindowWiringTests: WiringTestCase {
         let context = try start(), photo = URL(fileURLWithPath: "/photo.jpg"), edited = OpaqueEditedImageData(EditedImageData(originalUrl: photo))
         XCTAssertEqual(PreviewSenderImageEditorHooks.shared.originalUrl(edited), photo)
         XCTAssertNotNil(AppActions.perform(.imageCanvasMakeStickerPicker, context, false) ?? nil)
+        let board = Platform.current.pasteboard(named: UUID().uuidString), picture = try folder().appendingPathComponent("pasted.png")
+        try Data([1]).write(to: picture)
+        board.writeFileURLs([picture])
+        var received: [URL]?
+        _ = AppActions.perform(AppAction<PlatformPasteboard, Signal<[URL], NoError>>("avatarEditor.pasteboardUrls"), context, board)?.start(next: { received = $0 })
+        waitUntil("the editor reads the picture on the clipboard") { received == [picture] }
         let panel = EntertainmentPanel.screen(context: context, mode: .stories, presentation: darkAppearance), emoji = LoomScreens.controller("entertainment.emojies", context: context, native: ["presentation": darkAppearance])
         XCTAssertEqual(((EntertainmentPanel.binding(panel)?.pages ?? []) + [panel, emoji].map { $0 as? LoomScreenController }).map { $0?.presentationOverride === darkAppearance }, Array(repeating: true, count: 5))
     }

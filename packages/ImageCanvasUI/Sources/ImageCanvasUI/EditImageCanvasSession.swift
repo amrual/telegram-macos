@@ -228,7 +228,7 @@ final class EditImageCanvasSession: LoomScreenLibrary {
         case "pan":
             if args.count == 2, let x = args[0].asDouble, let y = args[1].asDouble { canvas.scroll(CGFloat(x), CGFloat(y)) }
         case "dropImage":
-            if let board = args.first?.asString { canvas.drop(pasteboard: board) }
+            if let board = args.first?.asString { pasteImage(Platform.current.pasteboard(named: board)) }
         case "resized":
             guard let size = loomView?.bounds.size, size.width > 1, size.height > 1, size != viewportSize else { return }
             viewportSize = size
@@ -245,7 +245,7 @@ final class EditImageCanvasSession: LoomScreenLibrary {
         case "zoomOut": zoomOut()
         case "deselectEntity": deselectEntity()
         case "deleteSelected": deleteSelected()
-        case "pasteImage": pasteImage()
+        case "pasteImage": pasteImage(Platform.current.pasteboard)
         case "finishCancel": finishCancel()
         case "hoverEyedropper":
             guard args.count >= 3, let x = args[1].asDouble, let y = args[2].asDouble else { return }
@@ -737,8 +737,7 @@ final class EditImageCanvasSession: LoomScreenLibrary {
         didChangeState()
     }
 
-    func pasteImage() {
-        let pasteboard = Platform.current.pasteboard
+    func pasteImage(_ pasteboard: PlatformPasteboard) {
         guard isolatedImagePasteboardHasImage(pasteboard) else { return }
         isolatedImage(pasteboard: pasteboard) { [weak self] image in
             guard let self, !self.saves.isClosed, self.currentWindow != nil,

@@ -200,8 +200,7 @@ final class ImageCanvasHost: LoomBoundLibrary {
     }
 
     private func paste() {
-        let request = AppAction<PlatformPasteboard, Signal<[URL], NoError>>("avatarEditor.pasteboardUrls")
-        guard let context, let urls = AppActions.perform(request, context, Platform.current.pasteboard) else { return }
+        guard let context, let urls = AppActions.perform(.avatarEditorPasteboardUrls, context, Platform.current.pasteboard) else { return }
         clipboard.set((urls |> deliverOn(Queue(queue: ImageDecodeClient.synchronousQueue)) |> map { urls in
             urls.compactMap { url in isolatedEditorImage(contentsOf: url).map { (url, $0) } }
         } |> deliverOnMainQueue).start(next: { [weak self] decoded in

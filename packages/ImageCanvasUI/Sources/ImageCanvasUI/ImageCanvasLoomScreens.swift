@@ -1,6 +1,8 @@
 import Foundation
 import LoomCore
 import LoomUI
+import PlatformServices
+import SwiftSignalKit
 import TelegramContext
 
 public struct EditImageCanvasStickerPick {
@@ -29,4 +31,5 @@ public protocol EditImageCanvasStickerPicker: AnyObject {
 
 public extension AppAction {
     static var imageCanvasMakeStickerPicker: AppAction<Bool, EditImageCanvasStickerPicker?> { .init("imageCanvas.makeStickerPicker") }
+    static var avatarEditorPasteboardUrls: AppAction<PlatformPasteboard, Signal<[URL], NoError>> { .init("avatarEditor.pasteboardUrls") }
 }
