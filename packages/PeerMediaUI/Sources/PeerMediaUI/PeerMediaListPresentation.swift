@@ -36,8 +36,6 @@ final class PeerMediaListPresentation {
         let status: MediaResourceStatus?
         let complete: Bool
         let hasVideo: Bool
-        let position: PeerMediaRowPosition
-        let hasNext: Bool
         let selected: Bool
         let revision: Int
         let rowsRevision: Int
@@ -95,7 +93,7 @@ final class PeerMediaListPresentation {
         }
     }
 
-    func record(entries: [PeerMediaSharedEntry], status: (String) -> MediaResourceStatus?, complete: (String) -> Bool, hasVideo: (String) -> Bool, onStage: Bool, interface: ChatInteraction, theme: TelegramPresentationTheme, profile: ProfileColors?, ready: Bool, loading: Bool, provider: String, search: SearchState) -> Value {
+    func record(messages: [Message], status: (String) -> MediaResourceStatus?, complete: (String) -> Bool, hasVideo: (String) -> Bool, onStage: Bool, interface: ChatInteraction, theme: TelegramPresentationTheme, profile: ProfileColors?, ready: Bool, loading: Bool, provider: String, search: SearchState) -> Value {
         let peer = interface.presentation.peer
         let cachedData = interface.presentation.cachedData
         if !PeerMediaHistorySupport.samePeer(lastPeer, peer) || !PeerMediaHistorySupport.sameCachedData(lastCachedData, cachedData) {
@@ -106,32 +104,23 @@ final class PeerMediaListPresentation {
         artwork.begin()
         let chrome = chromeCache.prepare(theme: theme, profile: profile, tags: tags, artwork: &artwork)
         var nextCache: [String: CachedRow] = [:]
-        nextCache.reserveCapacity(entries.count)
+        nextCache.reserveCapacity(messages.count)
 
-        let rows: [Value] = entries.enumerated().map { index, entry in
-            switch entry {
-            case let .date(date):
-                return chromeCache.dateRow(id: date.id, timestamp: date.timestamp)
-            case let .messageEntry(message, type):
-                let id = LoomMediaImages.key(message.id)
-                let hasNext = index + 1 < entries.count && entries[index + 1].message != nil
-                let signature = RowSignature(stableId: message.stableId, stableVersion: message.stableVersion, status: status(id), complete: complete(id), hasVideo: hasVideo(id),
-                                             position: type, hasNext: hasNext, selected: interface.presentation.isSelectedMessageId(message.id),
-                                             revision: chrome.revision, rowsRevision: rowsRevision)
-                if let cached = rowCache[id], cached.signature == signature {
-                    if let key = cached.artworkKey { artwork.retain(key) }
-                    nextCache[id] = cached
-                    return cached.value
-                }
-                var fields = row(message, id: id, status: signature.status, complete: signature.complete, hasVideo: signature.hasVideo,
-                                 interface: interface, theme: theme, profile: profile)
-                fields["position"] = .string(type.rawValue)
-                fields["hasNext"] = .bool(hasNext)
-                let value: Value = .record(fields)
-                let artworkKey = artworkKey(id)
-                nextCache[id] = CachedRow(signature: signature, value: value, artworkKey: artwork.updates[artworkKey] == nil ? nil : artworkKey)
-                return value
+        let rows: [Value] = messages.map { message in
+            let id = LoomMediaImages.key(message.id)
+            let signature = RowSignature(stableId: message.stableId, stableVersion: message.stableVersion, status: status(id), complete: complete(id), hasVideo: hasVideo(id),
+                                         selected: interface.presentation.isSelectedMessageId(message.id),
+                                         revision: chrome.revision, rowsRevision: rowsRevision)
+            if let cached = rowCache[id], cached.signature == signature {
+                if let key = cached.artworkKey { artwork.retain(key) }
+                nextCache[id] = cached
+                return cached.value
             }
+            let value: Value = .record(row(message, id: id, status: signature.status, complete: signature.complete, hasVideo: signature.hasVideo,
+                                           interface: interface, theme: theme, profile: profile))
+            let artworkKey = artworkKey(id)
+            nextCache[id] = CachedRow(signature: signature, value: value, artworkKey: artwork.updates[artworkKey] == nil ? nil : artworkKey)
+            return value
         }
 
         var fields = chrome.baseRecord
@@ -322,10 +311,6 @@ struct PeerMediaListChromeCache {
             for key in snapshot.artworkKeys { artwork.retain(key) }
         }
         return (changed, revision, snapshot?.baseRecord ?? [:])
-    }
-
-    func dateRow(id: MessageId, timestamp: Int32) -> Value {
-        .record(["id": .string("date_" + LoomMediaImages.key(id)), "kind": .string("date"), "timestamp": .int(Int(timestamp))])
     }
 
     private func buildSnapshot(
