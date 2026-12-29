@@ -15,10 +15,7 @@ public extension EngineRawPeer {
 
 public extension EngineRawMessage {
     func isCopyProtected(cachedData: EngineCachedPeerData?, peer: EngineRawPeer? = nil) -> Bool {
-        if self.isCopyProtected() {
-            return true
-        }
-        return (peer ?? self.peers[self.id.peerId])?.isCopyProtected(cachedData: cachedData) == true
+        isCopyProtected() || (peer ?? peers[id.peerId])?.isCopyProtected(cachedData: cachedData) == true
     }
 }
 
