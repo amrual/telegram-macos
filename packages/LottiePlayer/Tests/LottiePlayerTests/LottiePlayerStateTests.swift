@@ -1,4 +1,5 @@
 import Colors
+import PlatformServices
 import XCTest
 import Foundation
 import SwiftSignalKit
@@ -469,5 +470,61 @@ final class LottiePlayerStateTests: XCTestCase {
         guard case .failed = renderer.renderResult(at: 3, frames: [], previousFrame: nil) else { return XCTFail("Expected a failure") }
         XCTAssertEqual(renderer.endFrame, 180)
         XCTAssertEqual(webm.cache.endFrame, 0)
+    }
+
+    func testFrameSourceHundredIdenticalEmojiOpenOnceAndPreserveBehavior() throws {
+        final class MockSource: FrameSourceProviding {
+            private let lock = NSLock()
+            private var sink: FrameSourceSink?
+            var opens: [String] = []
+            var parked = 0
+            var closes = 0
+            var cached = false
+            var mirror = false
+
+            func register(_ descriptor: FrameSourceDescriptor, load: @escaping FrameSourceLoader) -> FrameSourceRegistration? {
+                lock.withLock { mirror = descriptor.mirror }
+                return FrameSourceRegistration(key: descriptor.contentId) {}
+            }
+            func resolve(_ prefix: String, _ resolver: @escaping (String) -> FrameSourceResolved?) {}
+            func attach(_ sink: FrameSourceSink?) { lock.withLock { self.sink = sink } }
+            func open(_ key: String) {
+                lock.withLock { opens.append(key) }
+                lock.withLock { sink }?.opened(key, info: FrameSourceInfo(width: 64, height: 64, frames: 4, rate: 30, tintable: false))
+            }
+            func frames(_ request: UInt64, key: String, first: Int, count: Int, step: Int, width: Int32, height: Int32) {}
+            func frames(_ request: UInt64, key: String, first: Int, count: Int, step: Int, width: Int32, height: Int32, cache: Bool) {
+                lock.withLock { cached = cached || cache }
+                let row = Int(width) * 4
+                lock.withLock { sink }?.frames(request, pixels: FrameSourcePixels(rowBytes: row, bytes: Data(repeating: 1, count: row * Int(height) * count), isLast: true))
+            }
+            func park(_ key: String) { lock.withLock { parked += 1 } }
+            func close(_ key: String) { lock.withLock { closes += 1 } }
+        }
+        let previousSource = FrameSource.shared
+        let previousRenderer = makeLottieRenderer
+        let mock = MockSource()
+        defer {
+            FrameSource.install(previousSource)
+            makeLottieRenderer = previousRenderer
+        }
+        FrameSource.install(mock)
+        makeLottieRenderer = nil
+        let key = LottieAnimationEntryKey(key: .media(MediaId(namespace: 0, id: 999)), size: CGSize(width: 16, height: 16), backingScale: 1, mirror: true)
+        let makeAnim = { LottieAnimation(compressed: Data([1, 2, 3]), key: key, cachePurpose: .temporaryLZ4(.chat), playPolicy: .once, maximumFps: 30) }
+        XCTAssertNil(makeAnim().initialize())
+        let done = DispatchSemaphore(value: 0)
+        var items: [RenderContainer] = []
+        DispatchQueue.global().async {
+            items = (0 ..< 100).compactMap { _ in makeAnim().initialize() }
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual([items.count, Set(mock.opens).count], [100, 1])
+        let first = try XCTUnwrap(items[0].render(at: 0, frames: [], previousFrame: nil))
+        XCTAssertTrue(mock.mirror && first.frame == 0 && first.image != nil && mock.cached)
+        items[0].markFinished()
+        items.removeAll()
+        XCTAssertEqual([mock.parked, mock.closes], [1, 100])
     }
 }
