@@ -1,5 +1,4 @@
 import Foundation
-import LoomUI
 import LoomTelegram
 import TelegramCore
 import InputDataUI

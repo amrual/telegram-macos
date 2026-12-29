@@ -2,7 +2,6 @@ import XCTest
 import InputDataUI
 import Localization
 import LoomCore
-import LoomUI
 @testable import PrivateCallScreen
 
 final class PeerCallLoomBackgroundTests: PeerCallTestCase {

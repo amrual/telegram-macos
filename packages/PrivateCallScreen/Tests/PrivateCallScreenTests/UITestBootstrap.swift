@@ -6,7 +6,6 @@ import ThemeTestSupport
 import UITestSupport
 import Colors
 import LoomCore
-import LoomUI
 
 enum UITestBootstrap {
     private static let installed: Void = {
