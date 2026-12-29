@@ -4,6 +4,7 @@ import ChatHistoryModel
 import ChatModeTypes
 import Foundation
 import HostedRows
+import LoomUI
 import TelegramCore
 import TelegramTheme
 import TelegramUtils
