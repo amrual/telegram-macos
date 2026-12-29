@@ -237,7 +237,7 @@ public final class MainPanes<Context: AppAccountContext>: WindowPanes {
 
     public func follow() {
         layoutObservation = MainSplitLoomLayout.observe { [weak self] in self?.apply($0) }
-        subscriptions.add((context.globalPeerHandler.get() |> deliverOnMainQueue).start(next: { [weak self] location in
+        subscriptions.add((context.openChatLocations |> deliverOnMainQueue).start(next: { [weak self] location in
             guard let self else { return }
             hasSelectedChat = location != nil
             updateTrailing()

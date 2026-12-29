@@ -34,14 +34,14 @@ final class WalletTestContext: AccountContextProtocol, LoomUIContextProviding {
         }
     }()
     init(_ account: Account) { (self.account, engine) = (account, TelegramEngine(account: account)) }
-    let sharedContext = WalletTestSharedContext(); let cancelGlobalSearch = ValuePromise<Bool>(false, ignoreRepeated: true); let globalPeerHandler = Promise<ChatLocation?>(nil); let globalForumId = ValuePromise<PeerId?>(nil, ignoreRepeated: true)
+    let sharedContext = WalletTestSharedContext(); let cancelGlobalSearch = ValuePromise<Bool>(false, ignoreRepeated: true)
     var hostWindow: PlatformWindow { testWindow }; var bindings: AccountContextBindings { fatalError() }
     var peerId: PeerId { PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(1)) }; var myPeer: Peer? { nil }; var isPremium: Bool { false }; var isSupport: Bool { false }; var isExternal: Bool { true }; var isCurrent: Bool { true }; var isFrozen: Bool { false }; var cloudThemeList: Signal<[TelegramTheme], NoError> { .single([]) }; var debug: Bool { false }
     var timeDifference: TimeInterval { 0 }; var timestamp: Int32 { 0 }; var tonBalance: Int64 { 0 }; var isInGlobalSearch = false; var appConfiguration: AppConfiguration = .defaultValue; var limitConfiguration: LimitsConfiguration { .defaultValue }; var peerNameColors: PeerNameColors { .defaultValue }
     var meUrlPrefix: String { "https://t.me/" }; var meUrlDisplayPrefix: String { "t.me/" }; var meUrlHost: String { "t.me" }; var layout: SplitViewState { .dual }; var layoutValue: Signal<SplitViewState, NoError> { .single(.dual) }
     var contentSettings: ContentSettings { .default }; var contentConfig: ContentSettingsConfiguration = .default; var recentlyUserPeerIds: Signal<[PeerId], NoError> { .single([]) }
     var isKeyWindow: Signal<Bool, NoError> { .single(true) }; var starsGiveawayOptions: Signal<[StarsTopUpOption], NoError> { .single([]) }; var peerChannelMemberCategoriesContextsManager: PeerChannelMemberCategoriesContextsManager { fatalError() }
-    var premiumLimits: PremiumLimitConfig { PremiumLimitConfig(appConfiguration: .defaultValue) }; var premiumOrder: PremiumPromoOrder { fatalError() }; var globalLocationId: ChatLocation?; var autoplayMedia: AutoplayMediaPreferences { .defaultSettings }
+    var premiumLimits: PremiumLimitConfig { PremiumLimitConfig(appConfiguration: .defaultValue) }; var premiumOrder: PremiumPromoOrder { fatalError() }; var autoplayMedia: AutoplayMediaPreferences { .defaultSettings }
     var stickerSettings: StickerSettings { .defaultSettings }; var emojiGameInfo: EmojiGameInfo { fatalError() }; var audioTranscriptionTrial: AudioTranscription.TrialState { .defaultValue }; var giftAuctionsManager: GiftAuctionsManager { fatalError() }
     var premiumProductsAndPrice: ([PremiumGiftProduct], (Int64, NSDecimalNumber)) { ([], (0, 0)) }; var temporaryPassword: String? { nil }; var premiumIsBlocked: Bool { false }
     var inAppPurchaseManager: any InAppPurchaseManagerProtocol { fatalError() }; var starsContext: StarsContext { fatalError() }; var tonContext: StarsContext { fatalError() }; var starsSubscriptionsContext: StarsSubscriptionsContext { fatalError() }

@@ -26,6 +26,15 @@ private final class OpenChatPage: LoomPageContent, ChatPane {
     func pageLoaded() {}
 }
 
+extension WiringTestCase {
+    func chatPage(_ context: WiredAccount, _ location: ChatLocation?, _ mode: ChatMode = .history) throws -> LoomScreenController {
+        let page = try LoomScreenController(.source("Rect()"), environment: environment)
+        page.account = context
+        page.pageSession = location.map { OpenChatPage($0, mode) }
+        return page
+    }
+}
+
 final class LibraryWiringTests: WiringTestCase {
     private func act(_ name: String, _ args: [Value] = [], from context: WiredAccount?) throws { libraries.callAction(name, args, try call(from: context)) }
     private var opened: [String] { OpenedScreen.opened.map(\.id) }
@@ -174,21 +183,19 @@ final class LibraryWiringTests: WiringTestCase {
         navigation.viewDidAppear(false)
         other.loadViewIfNeeded(otherWindow.root.bounds)
         func open(_ location: ChatLocation?, _ mode: ChatMode = .history, replacing: Bool = false, in host: LoomNavigationHost) throws {
-            let page = try LoomScreenController(.source("Rect()"), environment: environment)
-            page.account = host === other ? detached : context
-            page.pageSession = location.map { OpenChatPage($0, mode) }
+            let page = try chatPage(host === other ? detached : context, location, mode)
             host.push(page, false, clearStack: replacing)
             waitUntil("A page has opened") { host.controller === page }
         }
         func swipe(_ phase: PlatformScrollPhase) {
-            window.sendEvent(DesktopInputEvent(typeMask: PlatformEventKind.scroll.mask, kind: .scroll, hostWindow: window, scrollingDeltaX: 180, hasPreciseScrollingDeltas: true,
+            window.sendEvent(DesktopInputEvent(typeMask: PlatformEventKind.scroll.mask, kind: .scroll, hostWindow: window, scrollingDeltaX: navigation.view.bounds.width / 2, hasPreciseScrollingDeltas: true,
                                               location: CGPoint(x: navigation.view.bounds.midX, y: navigation.view.bounds.midY), scrollPhase: phase))
         }
         let main = navigation
         let steps: [(String, ChatLocation?, () throws -> Void)] = [
             ("open", first, { try open(first, in: main) }),
             ("replace", second, { try open(second, replacing: true, in: main) }),
-            ("swipe", second, { swipe(.began); swipe(.active); XCTAssertTrue(main.isLocked) }),
+            ("swipe", second, { swipe(.began); swipe(.active); swipe(.active); XCTAssertTrue(main.isLocked) }),
             ("cancel", second, { swipe(.cancelled); XCTAssertFalse(main.isLocked) }),
             ("refuse", second, {
                 let page = try XCTUnwrap(main.controller as? LoomScreenController)
@@ -197,7 +204,7 @@ final class LibraryWiringTests: WiringTestCase {
                 XCTAssertTrue(main.controller === page)
                 page.leavingQuestion = nil
             }),
-            ("second window", second, { try open(first, in: other); XCTAssertEqual(detached.globalLocationId, first) }),
+            ("second window", second, { try open(first, in: other); XCTAssertEqual(detached.openChatLocation, first) }),
             ("topic", topic, { try open(topic, .thread(mode: .topic(origin: try XCTUnwrap(topic.threadMsgId))), in: main) }),
             ("scheduled", topic, { try open(first, .scheduled, in: main) }),
             ("pinned", topic, { try open(first, .pinned, in: main) }),
@@ -208,32 +215,40 @@ final class LibraryWiringTests: WiringTestCase {
             ("back", topic, { main.back(animated: false) }),
             ("empty", nil, { main.gotoEmpty(false) }),
             ("reopen", first, { try open(first, in: main) }),
-            ("drag past threshold", first, { swipe(.began); swipe(.active); XCTAssertTrue(main.isLocked) }),
+            ("drag past threshold", first, { swipe(.began); swipe(.active); swipe(.active); XCTAssertTrue(main.isLocked) }),
             ("commit", nil, { swipe(.ended); self.waitUntil("Back finishes") { main.controller === main.empty } })
         ]
         var published: [ChatLocation?] = [], expected: [ChatLocation?] = [nil]
-        let watch = context.globalPeerHandler.get().start(next: { published.append($0) })
+        let watch = context.openChatLocations.start(next: { published.append($0) })
         defer { watch.dispose() }
         XCTAssertEqual(published, expected)
         for (name, location, step) in steps {
             try step()
             if location != expected.last! { expected.append(location) }
-            XCTAssertEqual(context.globalLocationId, location, name)
+            XCTAssertEqual(context.openChatLocation, location, name)
             XCTAssertEqual(published, expected, name)
         }
     }
 
-    func testARefusedChatPublishesTheShownContactOrGroupAgain() throws {
-        let context = try account(), page = try LoomScreenController(.source("Rect()"), environment: environment)
-        page.leavingQuestion = { _ in { _ in } }
-        navigation.push(page, false)
+    func testARefusedChatRestoresTheShownContactOrGroupWithoutRepublishingIt() throws {
+        let context = try account()
+        AppActions.register(.chatOpen) { _, opening in
+            XCTAssertTrue(opening.navigation?.asksBeforeReplacing { XCTFail("The chat was replaced") } == true)
+        }
+        defer { AppActions.unregister(.chatOpen) }
         for shown in [PeerId(42), PeerId(namespace: Namespaces.Peer.CloudGroup, id: ._internalFromInt64Value(7))] {
+            let page = try chatPage(context, .peer(shown)), before = sent.count
+            page.leavingQuestion = { _ in { $0(false) } }
+            navigation.push(page, false, clearStack: true)
+            waitUntil("The shown chat is current") { self.navigation.controller === page }
             var published: [PeerId?] = []
-            context.globalPeerHandler.set(.single(.peer(shown)))
-            let watch = context.globalPeerHandler.get().start(next: { published.append($0?.peerId) })
+            let watch = context.openChatLocations.start(next: { published.append($0?.peerId) })
             defer { watch.dispose() }
             try act("navigate.chat", ["43"], from: context)
-            XCTAssertEqual(published, [shown, shown])
+            XCTAssertEqual(published, [shown])
+            let restored = sent.dropFirst(before).filter { $0.event == "restoreChatSelection" }.map { _ in context.openChatLocation?.peerId }
+            XCTAssertEqual(published + restored, [shown, shown])
+            page.leavingQuestion = nil
         }
     }
 
@@ -245,19 +260,11 @@ final class LibraryWiringTests: WiringTestCase {
         LockdownMode.isEnabled = true
         LockdownMode.setRule(.never, for: .nonContactChats)
         let context = try account(), open = PeerId(42), other = PeerId(43)
-        func page(_ session: LoomPageContent?) throws -> LoomScreenController {
-            let page = try LoomScreenController(.source("Rect()"), environment: environment)
-            page.account = context
-            page.pageSession = session
-            return page
-        }
         func go(to id: PeerId) throws { try act("navigate.chat", [.string(String(id.toInt64()))], from: context) }
         let second = WiredAccount(try OfflineAccount.open(at: folder().path), window: window, environment: environment, navigation: navigation)
-        let foreign = try page(OpenChatPage(.peer(other)))
-        foreign.account = second
-        navigation.push(foreign, false)
-        navigation.push(try page(OpenChatPage(.peer(open))), false)
-        navigation.push(try page(nil), false)
+        navigation.push(try chatPage(second, .peer(other)), false)
+        navigation.push(try chatPage(context, .peer(open)), false)
+        navigation.push(try chatPage(context, nil), false)
         try go(to: other)
         waitUntil("A page from another account does not count") { notices == 1 }
         XCTAssertEqual(chats, [])

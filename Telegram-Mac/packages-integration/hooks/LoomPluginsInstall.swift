@@ -897,7 +897,6 @@ final class PluginMount: LoomScreenLibrary {
         case "route":
             TelegramLoomPlugins.routeArrows(screen, window: screen.window) { [weak self] event in self?.page?.routeArrow(event) ?? false }
         case "stopRouting": TelegramLoomPlugins.stopRoutingArrows(screen, window: screen.window)
-        case "clearPeer": context?.globalPeerHandler.set(.single(nil))
         case "close": release()
         case "checkStack": if screen.navigationController?.stack.firstIndex(of: screen) == nil { release() }
         case "removed": if screen.view.window == nil { release() }
