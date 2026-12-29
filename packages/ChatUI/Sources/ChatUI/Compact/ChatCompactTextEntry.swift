@@ -155,14 +155,13 @@ enum ChatCompactTextEntry {
         message.id.peerId.namespace == Namespaces.Peer.SecretChat && (message.id.namespace == Namespaces.Message.Local || message.id.namespace == Namespaces.Message.SecretIncoming)
     }
 
-    static func replacementText(_ source: Message, entry: ChatHistoryEntry) -> (text: String, entities: [MessageTextEntity])? {
-        let message = EngineMessage(source)
+    static func replacementText(_ message: Message, entry: ChatHistoryEntry) -> (text: String, entities: [MessageTextEntity])? {
         if case let .complete(language)? = entry.additionalData.summarize,
-           let summary = message.summarizeAttribute?.summaryForLang(language), !summary.text.isEmpty {
+           let summary = EngineMessage(message).summarizeAttribute?.summaryForLang(language), !summary.text.isEmpty {
             return (summary.text, summary.entities)
         }
         guard case let .complete(language)? = entry.additionalData.translate else { return nil }
-        return message.translatedText(toLang: language)
+        return EngineMessage(message).translatedText(toLang: language)
     }
 
     static func hasBlocks(_ message: Message, replacement: (text: String, entities: [MessageTextEntity])?) -> Bool {
