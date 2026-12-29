@@ -4,7 +4,6 @@ import LocalAnimations
 import LoomUI
 import TelegramCore
 import SwiftSignalKit
-import Postbox
 import TelegramContext
 import TelegramTheme
 import TelegramUtils
@@ -14,7 +13,7 @@ import ChatModeTypes
 public struct ChatReplyThumbnail {
     let size: CGSize
     let radius: CGFloat
-    let media: Media
+    let media: EngineRawMedia
     public let dimensions: CGSize
     let round: Bool
     public let signal: Signal<ImageDataTransformation, NoError>
@@ -39,7 +38,7 @@ public struct ChatReplyThumbnail {
         cacheMedia(result, media: media, arguments: arguments, scale: scale)
     }
 
-    static func dimensions(_ media: Media, size: CGSize) -> CGSize? {
+    static func dimensions(_ media: EngineRawMedia, size: CGSize) -> CGSize? {
         if let image = media as? TelegramMediaImage {
             return largestRepresentationForPhoto(image)?.dimensions.size
         }
@@ -49,12 +48,12 @@ public struct ChatReplyThumbnail {
 
     static func preview(_ file: TelegramMediaFile) -> TelegramMediaImage? {
         guard let representation = firstImageRepresentation(file.previewRepresentations) else { return nil }
-        return TelegramMediaImage(imageId: MediaId(namespace: 0, id: 0), representations: [representation], immediateThumbnailData: nil,
+        return TelegramMediaImage(imageId: EngineMedia.Id(namespace: 0, id: 0), representations: [representation], immediateThumbnailData: nil,
                                   reference: nil, partialReference: nil, flags: [])
     }
 
     static func make(
-        media: Media,
+        media: EngineRawMedia,
         account: Account,
         plate: ChatAccessoryPlate,
         scale: CGFloat,
@@ -100,7 +99,7 @@ public struct ChatReplyThumbnail {
     }
 }
 
-private func supportedReplyThumbnailMedia(_ media: Media?) -> Media? {
+private func supportedReplyThumbnailMedia(_ media: EngineRawMedia?) -> EngineRawMedia? {
     if let image = media as? TelegramMediaImage { return image }
     if let file = media as? TelegramMediaFile, (file.isVideo || file.isSticker || file.isGraphicFile), !file.isVideoSticker { return file }
     return nil
@@ -132,10 +131,10 @@ extension ChatAccessoryModel {
 }
 
 public class ReplyModel: ChatAccessoryModel {
-    private let parent: Message?
-    private let replyMessageId: MessageId
-    public private(set) var replyMessage: Message?
-    public func replyIsCopyProtected(cachedData: CachedPeerData?) -> Bool {
+    private let parent: EngineRawMessage?
+    private let replyMessageId: EngineMessage.Id
+    public private(set) var replyMessage: EngineRawMessage?
+    public func replyIsCopyProtected(cachedData: EngineCachedPeerData?) -> Bool {
         replyMessage.map { $0.isCopyProtected(cachedData: $0.id.peerId == parent?.id.peerId ? cachedData : nil) } == true
     }
     private let isPinned: Bool
@@ -148,7 +147,7 @@ public class ReplyModel: ChatAccessoryModel {
     private let quote: EngineMessageReplyQuote?
     private let innerSubject: EngineMessageReplyInnerSubject?
 
-    public init(message: Message?, replyMessageId: MessageId, context: any AccountContextProtocol, replyMessage: Message? = nil, quote: EngineMessageReplyQuote? = nil, innerSubject: EngineMessageReplyInnerSubject? = nil, isPinned: Bool = false, presentation: ChatAccessoryPresentation? = nil, headerAsName: Bool = false, customHeader: String? = nil, drawLine: Bool = true, dismissReply: (() -> Void)? = nil, translate: ChatLiveTranslateContext.State.Result? = nil, forceClassic: Bool = false, plainHeader: Bool = false) {
+    public init(message: EngineRawMessage?, replyMessageId: EngineMessage.Id, context: any AccountContextProtocol, replyMessage: EngineRawMessage? = nil, quote: EngineMessageReplyQuote? = nil, innerSubject: EngineMessageReplyInnerSubject? = nil, isPinned: Bool = false, presentation: ChatAccessoryPresentation? = nil, headerAsName: Bool = false, customHeader: String? = nil, drawLine: Bool = true, dismissReply: (() -> Void)? = nil, translate: ChatLiveTranslateContext.State.Result? = nil, forceClassic: Bool = false, plainHeader: Bool = false) {
         self.parent = message
         self.replyMessageId = replyMessageId
         self.isPinned = isPinned
@@ -179,7 +178,7 @@ public class ReplyModel: ChatAccessoryModel {
     public override var quoteIcon: LoomPixelImage? { quote != nil && parent?.replyAttribute?.isQuote != false ? presentation.quoteIcon : super.quoteIcon }
     public override var modelType: ChatAccessoryModel.ModelType { (isPinned || forceClassic) ? .classic : super.modelType }
     public override var mediaInset: CGFloat { updatedMedia != nil ? plate.mediaInset : 0 }
-    public override var updatedMedia: Media? {
+    public override var updatedMedia: EngineRawMedia? {
         guard let replyMessage, replyMessage.restrictedText(context.contentSettings) == nil else { return supportedReplyThumbnailMedia(quote?.media) }
         return supportedReplyThumbnailMedia(quote?.media ?? (replyMessage.containsSecretMedia ? nil : replyMessage.anyMedia))
     }
@@ -197,7 +196,7 @@ public class ReplyModel: ChatAccessoryModel {
         )
     }
 
-    private func make(with message: Message?, isLoading: Bool = true) {
+    private func make(with message: EngineRawMessage?, isLoading: Bool = true) {
         self.replyMessage = message
 
         if let message {
@@ -223,7 +222,7 @@ public class ReplyModel: ChatAccessoryModel {
             } else if let quote {
                 let quoteText = messageReplyQuoteText(quote)
                 if quoteText.text.isEmpty, let media = quote.media {
-                    let preview = chatListPreviewText(context: context, for: Message(media, stableId: 0, messageId: replyMessageId), isReplied: true)
+                    let preview = chatListPreviewText(context: context, for: EngineRawMessage(media, stableId: 0, messageId: replyMessageId), isReplied: true)
                     text = ChatTextSpans(preview: preview, color: enabled, keepsFaces: false)
                 } else {
                     text = replyQuote(quoteText)
@@ -278,11 +277,11 @@ public class ReplyModel: ChatAccessoryModel {
 }
 
 public class StoryReplyModel: ChatAccessoryModel {
-    private let msg: Message
+    private let msg: EngineRawMessage
     private let story: Stories.StoredItem
-    private let storyId: StoryId
+    private let storyId: EngineStoryId
 
-    public init(message: Message, storyId: StoryId, story: Stories.StoredItem, context: any AccountContextProtocol, presentation: ChatAccessoryPresentation? = nil) {
+    public init(message: EngineRawMessage, storyId: EngineStoryId, story: Stories.StoredItem, context: any AccountContextProtocol, presentation: ChatAccessoryPresentation? = nil) {
         self.msg = message
         self.storyId = storyId
         self.story = story
@@ -297,7 +296,7 @@ public class StoryReplyModel: ChatAccessoryModel {
 
     public override var mediaInset: CGFloat { plate.mediaInset }
     public override var cutout: TextSystem.AttributedParagraphOptions.Cutouts? { plate.cutout }
-    public override var updatedMedia: Media? {
+    public override var updatedMedia: EngineRawMedia? {
         guard case let .item(item) = story else { return nil }
         return supportedReplyThumbnailMedia(item.media)
     }
@@ -313,7 +312,7 @@ public class StoryReplyModel: ChatAccessoryModel {
         )
     }
 
-    private func make(message: Message) {
+    private func make(message: EngineRawMessage) {
         guard let peer = message.peers[storyId.peerId] else { return }
         setReplyText(header: ChatTextSpans(peer.displayTitle, color: presentation.colors.main, font: .medium(.text)),
                      message: ChatTextSpans(isUnsupported ? L.chatList.storyUnsupported : L.chatList.story, color: presentation.disabledText, font: .normal(.text)),
@@ -336,15 +335,15 @@ public class SummarizeReplyModel: ChatAccessoryModel {
 }
 
 public class ExpiredStoryReplyModel: ChatAccessoryModel {
-    private let storyId: StoryId
+    private let storyId: EngineStoryId
 
-    public init(message: Message, storyId: StoryId, context: any AccountContextProtocol, presentation: ChatAccessoryPresentation? = nil) {
+    public init(message: EngineRawMessage, storyId: EngineStoryId, context: any AccountContextProtocol, presentation: ChatAccessoryPresentation? = nil) {
         self.storyId = storyId
         super.init(context: context, presentation: presentation, drawLine: true)
         make(message: message)
     }
 
-    private func make(message: Message) {
+    private func make(message: EngineRawMessage) {
         guard let peer = message.peers[storyId.peerId] else { return }
         let disabled = presentation.disabledText
         let label = ChatTextSpans(TINY_SPACE + L.chat.replyExpiredStory, color: disabled, font: .normal(.text))
