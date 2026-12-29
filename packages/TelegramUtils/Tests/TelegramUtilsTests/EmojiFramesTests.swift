@@ -3,6 +3,7 @@ import Foundation
 import LoomCore
 import LoomUI
 import PlatformServices
+import SwiftSignalKit
 import TelegramCore
 import TelegramTheme
 import TelegramUtils
@@ -134,5 +135,119 @@ final class EmojiFramesTests: XCTestCase {
         XCTAssertEqual(first["h"], .double(12))
         regs.forEach { $0.cancel() }
         XCTAssertEqual(source.active, 0)
+    }
+
+    func testLoadResolvedDeliversDelayedBytesAfterResolveCompletes() {
+        let file = makeFile(id: 930, singleColor: true)
+        let bytes = Data([0x1f, 0x8b, 0x08, 0x00])
+        let done = expectation(description: "delayed fetch delivered")
+        let deliveries = Atomic<[FrameSourceLoaded?]>(value: [])
+        let cancel = EmojiFrames.loadResolved(
+            resolve: {
+                Signal { subscriber in
+                    subscriber.putNext(file)
+                    subscriber.putCompletion()
+                    return EmptyDisposable
+                }
+            },
+            fetch: { resolved, _ in
+                XCTAssertEqual(resolved.fileId.id, 930)
+                return Signal<Data, NoError> { subscriber in
+                    let active = Atomic(value: true)
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) {
+                        if active.with({ $0 }) {
+                            subscriber.putNext(bytes)
+                            subscriber.putCompletion()
+                        }
+                    }
+                    return ActionDisposable { _ = active.swap(false) }
+                }
+            },
+            decode: { resolved, data in
+                FrameSourceLoaded(data: data, tintable: EmojiFrames.isTintable(resolved))
+            },
+            deliver: { loaded in
+                let count = deliveries.modify { list in
+                    var next = list
+                    next.append(loaded)
+                    return next
+                }.count
+                if count == 1 { done.fulfill() }
+            }
+        )
+        wait(for: [done], timeout: 2.0)
+        Thread.sleep(forTimeInterval: 0.08)
+        let results = deliveries.with { $0 }
+        XCTAssertEqual(results.count, 1)
+        XCTAssertEqual(results.first??.data, bytes)
+        XCTAssertEqual(results.first??.tintable, true)
+        cancel()
+    }
+
+    func testLoadResolvedHandlesMissingEmptyAndCancel() {
+        func runAndWait(_ resolve: @escaping () -> Signal<TelegramMediaFile?, NoError>,
+                        fetch: @escaping (TelegramMediaFile, DisposableSet) -> Signal<Data, NoError>? = { _, _ in .complete() }) -> [FrameSourceLoaded?] {
+            let done = expectation(description: "nil delivered")
+            let deliveries = Atomic<[FrameSourceLoaded?]>(value: [])
+            let cancel = EmojiFrames.loadResolved(
+                resolve: resolve,
+                fetch: fetch,
+                decode: { _, data in FrameSourceLoaded(data: data, tintable: false) },
+                deliver: { loaded in
+                    let count = deliveries.modify { list in
+                        var next = list
+                        next.append(loaded)
+                        return next
+                    }.count
+                    if count == 1 { done.fulfill() }
+                }
+            )
+            wait(for: [done], timeout: 2.0)
+            Thread.sleep(forTimeInterval: 0.03)
+            cancel()
+            return deliveries.with { $0 }
+        }
+
+        let nilResolve = runAndWait({ .single(nil) })
+        XCTAssertEqual(nilResolve.count, 1)
+        XCTAssertNil(nilResolve[0])
+
+        let emptyResolve = runAndWait({ .complete() })
+        XCTAssertEqual(emptyResolve.count, 1)
+        XCTAssertNil(emptyResolve[0])
+
+        let file = makeFile(id: 931)
+        let emptyFetch = runAndWait({ .single(file) }, fetch: { _, _ in .complete() })
+        XCTAssertEqual(emptyFetch.count, 1)
+        XCTAssertNil(emptyFetch[0])
+
+        let started = expectation(description: "fetch started")
+        let disposed = expectation(description: "fetch disposed")
+        let cancelledDeliveries = Atomic<Int>(value: 0)
+        let cancel = EmojiFrames.loadResolved(
+            resolve: { .single(file) },
+            fetch: { _, _ in
+                Signal<Data, NoError> { subscriber in
+                    started.fulfill()
+                    let active = Atomic(value: true)
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 0.08) {
+                        if active.with({ $0 }) {
+                            subscriber.putNext(Data([1, 2, 3]))
+                            subscriber.putCompletion()
+                        }
+                    }
+                    return ActionDisposable {
+                        if active.swap(false) { disposed.fulfill() }
+                    }
+                }
+            },
+            decode: { _, data in FrameSourceLoaded(data: data, tintable: false) },
+            deliver: { _ in _ = cancelledDeliveries.modify { $0 + 1 } }
+        )
+        wait(for: [started], timeout: 2.0)
+        cancel()
+        wait(for: [disposed], timeout: 2.0)
+        Thread.sleep(forTimeInterval: 0.12)
+        XCTAssertEqual(cancelledDeliveries.with { $0 }, 0)
     }
 }
