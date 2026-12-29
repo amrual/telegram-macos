@@ -955,7 +955,7 @@ private func buildChatMenuTranslationFacts(
     let messageId = data.message.id
     var translation: TranslationMessageAttribute?
     if case let .complete(toLang) = entry?.additionalData.translate {
-        translation = EngineMessage(data.message).translationAttribute(toLang: toLang)
+        translation = data.message.attributes.translationAttribute(toLang: toLang)
     }
     let translateConfig = AppConfigTranslateState(rawValue: context.appConfiguration.getStringValue("translations_manual_enabled", orElse: "enabled")) ?? .disabled
     let untranslatedLanguages = context.sharedContext.baseSettings.doNotTranslate.union([appAppearance.languageCode]).map(Translate.canonicalLanguageCode)
@@ -1002,7 +1002,7 @@ private func buildChatMenuTranslationFacts(
         facts["selectedText"] = .bool(hasSelectText)
         if !hasSelectText {
             candidate("message", text: data.message.text, entities: data.message.textEntities?.entities ?? [], source: .message(messageId))
-            if let entry, let summarized = entry.messages.first(where: { EngineMessage($0).summarizeAttribute != nil }) {
+            if let entry, let summarized = entry.messages.first(where: { $0.attributes.summarizeAttribute != nil }) {
                 facts["summarize"] = .bool(entry.additionalData.summarize == nil)
                 actions["summarize"] = { data.chatInteraction.summarize(summarized) }
             }
