@@ -426,9 +426,9 @@ final class AccountPagesTests: AccountPageTestCase {
         window.setFrame(CGRect(x: 0, y: 0, width: 380, height: 600), display: true)
         XCTAssertTrue(Self.wait { window.root.layoutSubtreeIfNeeded(); return context.layout == .single })
         XCTAssertTrue(Self.start.open("chat.screen", state: ["peerId": .string(text(Self.alice))]))
-        XCTAssertTrue(Self.wait { context.openChatLocation?.peerId == Self.alice })
+        XCTAssertTrue(Self.wait { !pages.isLocked && context.openChatLocation?.peerId == Self.alice })
         pages.back()
-        XCTAssertTrue(Self.wait { context.openChatLocation == nil })
+        XCTAssertTrue(Self.wait { !pages.isLocked && context.openChatLocation == nil })
         for isShown in [false, true] {
             if isShown { shell.showChatList() }
             type(125)
@@ -473,7 +473,7 @@ final class AccountPagesTests: AccountPageTestCase {
             rows.onOpen?(key)
             XCTAssertEqual(rows.selectedKey, key)
             XCTAssertNotEqual(context.openChatLocation?.peerId, peer)
-            XCTAssertTrue(Self.wait { context.openChatLocation?.peerId == peer })
+            XCTAssertTrue(Self.wait { !pages.isLocked && context.openChatLocation?.peerId == peer })
         }
     }
 
