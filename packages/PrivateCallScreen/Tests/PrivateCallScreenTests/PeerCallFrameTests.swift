@@ -1,3 +1,4 @@
+import LoomCore
 import LoomUI
 import PlatformServices
 import SwiftSignalKit
