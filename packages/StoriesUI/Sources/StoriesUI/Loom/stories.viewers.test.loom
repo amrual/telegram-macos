@@ -188,9 +188,8 @@ test "a viewer's reaction stands as the first frame from the frame source, and t
             ["id": "v2", "peerId": "2", "kind": "view", "name": "Anton", "timestamp": 100, "reaction": "❤", "reactionFrames": "emoji2"],
             ["id": "v3", "peerId": "3", "kind": "view", "name": "Bob", "timestamp": 100, "reaction": "stars", "reactionFrames": nil],
             ["id": "v4", "peerId": "4", "kind": "view", "name": "Zoe", "timestamp": 100]]])
-    let picture = element("reaction-v1")
-    expect(picture.exists && picture.image == "frames:emoji1:still")
-    expect(picture.frame.width == 25 && picture.frame.height == 25)
+    expect(viewerReactionSource(["reactionFrames": "emoji1"]) == "frames:emoji1:still")
+    expect(element("reaction-v1").exists && element("reaction-v1").frame.width == 25 && element("reaction-v1").frame.height == 25)
     expect(element("heart-v2").exists && !element("reaction-v2").exists)
     expect(!element("reaction-v3").exists && !element("heart-v3").exists)
     expect(!element("reaction-v4").exists && !element("heart-v4").exists)

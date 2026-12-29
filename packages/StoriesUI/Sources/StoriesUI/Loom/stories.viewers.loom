@@ -155,6 +155,8 @@ component ViewerAvatar(row, ring) {
     }.frame(width: 36, height: 36).id("avatar-" + row.id)
 }
 
+func viewerReactionSource(row) = "frames:\(row.reactionFrames):still"
+
 component ViewerRow(row) {
     let addition = row.kind != "view" || row.reaction != nil ? 30 : 0
     let ring = row.ringImage != nil
@@ -189,7 +191,7 @@ component ViewerRow(row) {
             } else if row.reaction == "❤" {
                 Icon("theme:Icon_StoryLike_Holder:red", size: 30).id("heart-" + row.id)
             } else if row.reactionFrames != nil {
-                Media("frames:\(row.reactionFrames):still").tint("accent").frame(width: 25, height: 25).accessibility(role: "none").id("reaction-" + row.id)
+                Media(viewerReactionSource(row)).tint("accent").frame(width: 25, height: 25).accessibility(role: "none").id("reaction-" + row.id)
             }
         }.padding(h: 16).fillWidth().pixelCenter()
     }.frame(height: 52).fillWidth().id(row.id).pressOpacity(1)
