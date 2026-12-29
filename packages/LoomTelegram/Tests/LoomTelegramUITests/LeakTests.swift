@@ -189,16 +189,6 @@ final class LeakTests: XCTestCase {
         }
         XCTAssertTrue(FireTimerPainter.idle)
 
-        try assertViewFreed("""
-        state picked = 0
-        VStack { Segments(titles: ["A", "B", "C"], selected: picked).frame(width: 300).onChange { picked = newValue }.id("s") }
-        """, size: NSSize(width: 400, height: 100)) { v, _ in
-            let l = try XCTUnwrap(v.element(id: "s")?.renderObject as? SegmentsLayer)
-            l.press(at: CGPoint(x: l.slotFrames[2].midX, y: 20))
-            _ = l.release(at: CGPoint(x: l.slotFrames[2].midX, y: 20))
-            return [WeakBox(l, "SegmentsLayer"), WeakBox(l.lens.layers, "LoomLensLayers")]
-        }
-
         try assertViewFreed("state revealed = false\nZStack { Rect().frame(width: 200, height: 120) ZStack { Rect().frame(width: 80, height: 30).cornerRadius(15) }.particles(style: \"spoiler\", revealed: revealed).fillWidth().fillHeight().id(\"d\") }", prelude: nil) { v, _ in
             v.setAndUpdate("revealed", .bool(true))
             let dust = (v.element(id: "d")?.renderObject as? CALayer)?.sublayers?.first { $0 is LoomMediaDustLayer }
@@ -230,6 +220,22 @@ final class LeakTests: XCTestCase {
             _ = proxy?.copy()
             v.setInteractionHidden(true, id: "thumb")
             return [WeakBox(proxy, "interactionProxy")]
+        }
+    }
+
+    func testSegmentPageAndGlassAreFreedAfterAPress() throws {
+        try assertViewFreed("""
+        state picked = 0
+        VStack { Segments(titles: ["A", "B", "C"], selected: picked).frame(width: 300).onChange { picked = newValue }.id("s") }
+        """, size: NSSize(width: 400, height: 100)) { v, w in
+            let page = try XCTUnwrap(v.rustPage), control = try XCTUnwrap(v.element(id: "s"))
+            let glass = try XCTUnwrap(paintLayers(v, "s").first { $0 is LoomGlassLayer })
+            let target = try XCTUnwrap(page.segmentCenter(control, index: 2))
+            v.mouseDown(with: self.mouse(.leftMouseDown, in: v, window: w, at: target.point))
+            v.mouseUp(with: self.mouse(.leftMouseUp, in: v, window: w, at: target.point))
+            v.updateNow()
+            XCTAssertEqual(v.value(of: "picked"), .int(2))
+            return [WeakBox(page, "LoomRustPage"), WeakBox(control, "Segments"), WeakBox(glass, "LoomGlassLayer")]
         }
     }
 

@@ -178,38 +178,29 @@ extension SegmentsTests {
         XCTAssertEqual(try interaction(v).offset, l.maximumScrollOffset)
     }
 
-    func testLensLiftTravelAndDropFollowGlassSelectionLens() throws {
-        try XCTSkipIf(LoomLensRuntime.shared == nil, "no liquid glass lens on this system")
-        LoomSegmentsLens.enabled = { true }
+    func testSegmentPressMovesThePillAndCommitsOnlyOnRelease() throws {
         let (v, window) = try hosted(Self.three)
-        let e = try XCTUnwrap(v.element(id: "s")), l = try XCTUnwrap(v.attachmentLayer(for: e) as? SegmentsLayer)
-        var clock: CFTimeInterval = 100
-        var pending: [(TimeInterval, DispatchWorkItem)] = []
-        l.lens.now = { clock }
-        l.lens.schedule = { pending.append(($0, $1)) }
-        let layers = try XCTUnwrap(l.lens.layers)
-        XCTAssertEqual(layers.currentProgress, 0)
-        try mouse(v, .leftMouseDown, e, CGPoint(x: l.slotFrames[2].midX, y: 20), window: window)
-        XCTAssertTrue(l.lens.isLifted)
-        XCTAssertEqual(layers.currentProgress, 1)
-        XCTAssertEqual(layers.currentFrame?.midX ?? 0, l.slotFrames[0].midX, accuracy: 0.01)
-        XCTAssertEqual(pending.map { $0.0 }, [LoomSelectionLensPlan.travelDelay])
-        pending.removeFirst().1.perform()
-        XCTAssertEqual(layers.currentFrame?.midX ?? 0, l.slotFrames[2].midX, accuracy: 0.01)
-        clock += 0.1
-        try mouse(v, .leftMouseUp, e, CGPoint(x: l.slotFrames[2].midX, y: 20), window: window)
-        XCTAssertEqual(pending.count, 1)
-        XCTAssertEqual(pending[0].0, LoomSelectionLensPlan.minimumLift - 0.1, accuracy: 0.0001)
-        XCTAssertEqual(layers.currentProgress, 1)
-        pending.removeFirst().1.perform()
-        XCTAssertFalse(l.lens.isLifted)
-        XCTAssertEqual(layers.currentProgress, 0)
-        XCTAssertNotNil(layers.surface)
+        let e = try XCTUnwrap(v.element(id: "s")), slots = v.segmentFrames(id: "s")
+        XCTAssertEqual(slots.count, 3)
+        let first = try XCTUnwrap(slots.first), last = try XCTUnwrap(slots.last)
+        XCTAssertEqual(try selectionFrame(v, e).midX, first.midX, accuracy: 0.01)
+        XCTAssertFalse(try interaction(v).tracking)
+        let point = CGPoint(x: last.midX, y: last.midY)
+        try mouse(v, .leftMouseDown, e, point, window: window)
+        XCTAssertTrue(try interaction(v).tracking)
+        XCTAssertTrue(try selection(v).moving)
+        XCTAssertEqual(v.value(of: "picked"), .int(0))
+        XCTAssertEqual(v.value(of: "changes"), .int(0))
+        try mouse(v, .leftMouseUp, e, point, window: window)
         v.updateNow()
+        XCTAssertFalse(try interaction(v).tracking)
+        XCTAssertFalse(try interaction(v).lifted)
+        XCTAssertEqual(try selection(v).index, 2)
         XCTAssertEqual(v.value(of: "picked"), .int(2))
-        l.reset()
-        XCTAssertNil(layers.surface)
-        XCTAssertFalse(l.lens.hasPending)
+        XCTAssertEqual(v.value(of: "changes"), .int(1))
+        XCTAssertEqual(v.value(of: "taps"), .int(1))
+        let selected = try XCTUnwrap(v.element(id: "s"))
+        XCTAssertEqual(v.accessibilityInfo(for: selected, prefix: "").value, .text("Messages"))
     }
 
     func testSegmentsAreARadioGroupWithAnActionPerTitle() throws {
