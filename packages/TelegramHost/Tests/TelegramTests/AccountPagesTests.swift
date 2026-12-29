@@ -448,14 +448,18 @@ final class AccountPagesTests: AccountPageTestCase {
 
     func testARowIsSelectedBeforeTheChatOpens() throws {
         let context = try context, pages = context.bindings.rootNavigation()
-        let rows = try XCTUnwrap(MainShellCore<StartContext>.owner(of: context.bindings.mainController())?.chatList.loomRows)
+        let shell = try XCTUnwrap(MainShellCore<StartContext>.owner(of: context.bindings.mainController()))
         pages.gotoEmpty(false)
         defer { pages.gotoEmpty(false) }
-        for peer in [Self.group, Self.bob] {
+        shell.showChatList()
+        shell.navigation.gotoEmpty(false)
+        shell.chatList.selectFilter(.allChats)
+        let rows = try XCTUnwrap(shell.chatList.loomRows)
+        for peer in [Self.group, Self.alice] {
             let prefix = "cp" + text(peer) + "."
             XCTAssertTrue(Self.wait { !pages.isLocked && rows.entries.keys.contains { $0.hasPrefix(prefix) } })
             let key = try XCTUnwrap(rows.entries.keys.first { $0.hasPrefix(prefix) })
-            if peer == Self.bob {
+            if peer == Self.alice {
                 let shown = try XCTUnwrap(rows.selectedKey), page = try XCTUnwrap(pages.controller as? LoomScreenController)
                 var answer: ((Bool) -> Void)?
                 page.leavingQuestion = { _ in { answer = $0 } }

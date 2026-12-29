@@ -415,14 +415,13 @@ final class ChatListSearchSession<Context: AccountContextProtocol> {
                 return
             }
             let restore = { [weak self, previous = loomSearch.lastSelected, highlightEnabled, marked] in
-                guard let self else { return }
+                guard let self, valid(), loomSearch.lastSelected == key else { return }
                 self.highlightEnabled = highlightEnabled
                 self.marked = marked
                 self.loomSearch.select(previous)
             }
-            context.bindings.rootNavigation().restoreOnRefusal(restore)
             loomSearch.select(key)
-            activateSearchRow(row, payload: payload, forceClose: forceClose)
+            activateSearchRow(row, payload: payload, forceClose: forceClose, restore: restore)
         case "separator":
             if key == "separator.15000", let cached = payload.cachedHashtag {
                 context.bindings.globalSearch(query ?? "", nil, hasResultsForScope ? cached : nil)
@@ -567,7 +566,7 @@ final class ChatListSearchSession<Context: AccountContextProtocol> {
         return .media
     }
 
-    private func activateSearchRow(_ row: ChatListSearchLoomResults.Placement, payload: ChatListSearchPayload, forceClose: Bool) {
+    private func activateSearchRow(_ row: ChatListSearchLoomResults.Placement, payload: ChatListSearchPayload, forceClose: Bool, restore: @escaping () -> Void) {
         let context = self.context
         var peer: Peer?
         var peerId: PeerId?
@@ -646,7 +645,10 @@ final class ChatListSearchSession<Context: AccountContextProtocol> {
             return
         }
         if let adPeer { context.engine.messages.markAdAction(opaqueId: adPeer.opaqueId, media: false, fullscreen: false) }
-        if let id { open(id, messageId, close) }
+        if let id {
+            context.bindings.rootNavigation().restoreOnRefusal(restore)
+            open(id, messageId, close)
+        }
     }
 
     private func stage(_ event: String) {

@@ -143,7 +143,7 @@ final class ChatWindowsTests: WiringTestCase {
             sheet.hasUnsavedInput = source == "Rect()"
             XCTAssertTrue(LoomScreens.present(LoomScreenModal(sheet), for: own, style: .overlay.animated(false)))
             defer { LoomModals.closeAll(in: own) }
-            waitUntil("The unfinished sheet is attached") { sheet.loomView?.window != nil && LoomModals.controllers(in: own).contains { $0.holdsInput } }
+            waitUntil("The unfinished sheet is attached") { sheet.hostModal?.window === own && LoomModals.controllers(in: own).contains { $0.holdsInput } }
             own.close()
             XCTAssertTrue(own.isVisible, "Close keeps the chat under the unfinished sheet \(source)")
             removals.schedule(peerId: friend, text: "") { .complete() }

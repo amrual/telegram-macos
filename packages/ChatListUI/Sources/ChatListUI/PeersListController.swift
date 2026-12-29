@@ -609,7 +609,7 @@ public class PeerListSession<Context: AccountContextProtocol> {
     func changeSelection(_ location: ChatLocation?) {
         guard !isContacts else { return }
         listChangeSelection(location.map { selection($0, aiChat: AppActions.perform(.chatListOpenedAIChat, context, $0.peerId) ?? nil) })
-        if location == nil { installKeyboardSelectionHandlers() }
+        if location == nil, window != nil { installKeyboardSelectionHandlers() }
         switch Self.binding(navigationController?.controller)?.mode {
         case let .forum(peerId, _, _): updateHighlight(peerId)
         case .savedMessagesChats: updateHighlight(context.peerId)

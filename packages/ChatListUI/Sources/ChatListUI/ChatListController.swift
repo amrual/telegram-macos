@@ -383,7 +383,7 @@ public final class ChatListSession<Context: AccountContextProtocol>: PeerListSes
             if let row = item as? ChatListRowItem, row.groupId == .root, row.peer?.isCommunity != true, !opensInAnotherWindow(row) { loomRows.select(key) }
             if page.asksBeforeLeaving(isReplaced: false, then: { [weak self] in self?.selectRow(key, byClick: byClick, retry: isNew)?() }) { return {} }
         }
-        guard selectionWillChange(item: item, byClick: byClick) else { return nil }
+        guard selectionWillChange(item: item, key: key, byClick: byClick) else { return nil }
         if item is ChatListRowItem || item.stableId == AnyHashable(UIChatListEntryId.auction) { loomRows.select(key) }
         return { self.selectionDidChange(item: item, isNew: isNew) }
     }
@@ -671,7 +671,7 @@ public final class ChatListSession<Context: AccountContextProtocol>: PeerListSes
                 guard let step = self.commands.decide("highlightStep", .string(name), .int(rows.order.count), .int(page), .bool(rows.highlightedKey != nil), .bool(view.firstScroll()?.scrollOffset.y ?? 0 <= 0)).asInt else { return .rejected }
                 rows.moveHighlight(step, in: view) { id in
                     guard let item = rows.item(for: id, makeItem: makeLoomItem) else { return false }
-                    return self.selectionWillChange(item: item, byClick: false)
+                    return self.selectionWillChange(item: item, key: id, byClick: false)
                 }
                 return .invoked
             }
@@ -789,12 +789,10 @@ public final class ChatListSession<Context: AccountContextProtocol>: PeerListSes
         return (AppActions.perform(.featureExternalContext, context, id) ?? nil) != nil
     }
 
-    private func selectionWillChange(item: ChatListRow, byClick: Bool) -> Bool {
+    private func selectionWillChange(item: ChatListRow, key: String, byClick: Bool) -> Bool {
         guard let item = item as? ChatListRowItem else {
             return item.stableId != AnyHashable(UIChatListEntryId.systemDeprecated) && item.stableId != AnyHashable(UIChatListEntryId.suspicious)
         }
-        let key = ChatListLoomRows.key(item.entryId)
-
         if let peer = item.peer, peer.isCommunity {
             if byClick, let controller = LoomScreens.controller("chatlist.community", context: context, state: ["communityId": .string(String(peer.id.toInt64()))]) as? LoomScreenHost {
                 loomRows?.pulseFocus(key)
@@ -812,6 +810,7 @@ public final class ChatListSession<Context: AccountContextProtocol>: PeerListSes
         }
         if item.isForum || (item.peerId == context.peerId && item.displayAsTopics) {
             guard byClick else { return true }
+            if item.isTopic, !opensInAnotherWindow(item) { loomRows?.select(key) }
             if !item.isForum { loomRows?.pulseFocus(key) }
             open(with: item.entryId, openAsTopics: item.displayAsTopics)
             return false
