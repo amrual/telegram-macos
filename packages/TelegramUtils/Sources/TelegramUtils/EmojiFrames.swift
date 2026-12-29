@@ -187,6 +187,47 @@ public enum EmojiFrames {
 
     private static func isValidKey(_ key: String) -> Bool { !key.isEmpty && key.utf8.count <= 4096 && !key.contains(":") }
 
+    package static func loadResolved<T>(
+        file: TelegramMediaFile? = nil,
+        resolve: () -> Signal<TelegramMediaFile?, NoError>,
+        fetch: @escaping (TelegramMediaFile, DisposableSet) -> Signal<T, NoError>?,
+        decode: @escaping (TelegramMediaFile, T) -> FrameSourceLoaded?,
+        deliver: @escaping (FrameSourceLoaded?) -> Void
+    ) -> () -> Void {
+        let finished = Atomic(value: false)
+        func reply(_ loaded: FrameSourceLoaded?) {
+            if !finished.swap(true) { deliver(loaded) }
+        }
+        let group = DisposableSet()
+        func startFetch(_ resolved: TelegramMediaFile) {
+            guard let data = fetch(resolved, group) else {
+                reply(nil)
+                return
+            }
+            group.add((data |> take(1) |> deliverOn(resourcesQueue)).start(next: {
+                reply(decode(resolved, $0))
+            }, completed: {
+                reply(nil)
+            }))
+        }
+        if let file {
+            startFetch(file)
+        } else {
+            let isFetching = Atomic(value: false)
+            group.add((resolve() |> take(1) |> deliverOn(resourcesQueue)).start(next: {
+                guard let resolved = $0 else { return }
+                _ = isFetching.swap(true)
+                startFetch(resolved)
+            }, completed: {
+                if !isFetching.with({ $0 }) { reply(nil) }
+            }))
+        }
+        return {
+            _ = finished.swap(true)
+            group.dispose()
+        }
+    }
+
     private static func loadFrames(fileId: Int64, file: TelegramMediaFile?, forcedTint: Bool, engine: TelegramEngine?,
                                    resolveFile: ((Int64) -> Signal<TelegramMediaFile?, NoError>)?,
                                    deliver: @escaping (FrameSourceLoaded?) -> Void) -> (() -> Void)? {
@@ -194,41 +235,24 @@ public enum EmojiFrames {
             deliver(nil)
             return nil
         }
-        let finished = Atomic(value: false)
-        func reply(_ loaded: FrameSourceLoaded?) {
-            if !finished.swap(true) { deliver(loaded) }
-        }
-        let group = DisposableSet()
-        func fetch(_ file: TelegramMediaFile) {
-            guard kind(for: file) != nil else {
-                reply(nil)
-                return
-            }
-            let tintable = forcedTint || isTintable(file)
-            let data: Signal<EngineMediaResource.ResourceData, NoError>
-            if let bundle = file.resource as? LocalBundleResource {
-                data = LocalBundleResources.data(name: bundle.name, ext: bundle.ext) |> map { EngineMediaResource.ResourceData($0) } |> runOn(resourcesQueue)
-            } else {
+        return loadResolved(
+            file: file,
+            resolve: { resolveFile?(fileId) ?? (engine.stickers.resolveInlineStickers(fileIds: [fileId]) |> map { $0[fileId] }) },
+            fetch: { file, group -> Signal<EngineMediaResource.ResourceData, NoError>? in
+                guard kind(for: file) != nil else { return nil }
+                if let bundle = file.resource as? LocalBundleResource {
+                    return LocalBundleResources.data(name: bundle.name, ext: bundle.ext) |> map { EngineMediaResource.ResourceData($0) } |> runOn(resourcesQueue) |> filter(\.isComplete)
+                }
                 let reference = file.packFileReference
                 group.add(engine.resources.fetch(reference: reference.stickerResourceReference(file.resource),
                                                  userLocation: reference.userLocation, userContentType: reference.userContentType).start())
-                data = engine.resources.data(resource: EngineMediaResource(file.resource))
-            }
-            group.add((data |> filter(\.isComplete) |> take(1) |> deliverOn(resourcesQueue)).start(next: {
-                reply($0.read().map { FrameSourceLoaded(data: $0, tintable: tintable) })
-            }, completed: { reply(nil) }))
-        }
-        if let file {
-            fetch(file)
-        } else {
-            let resolve = resolveFile?(fileId) ?? (engine.stickers.resolveInlineStickers(fileIds: [fileId]) |> map { $0[fileId] })
-            group.add((resolve |> take(1) |> deliverOn(resourcesQueue)).start(next: {
-                if let resolved = $0 { fetch(resolved) } else { reply(nil) }
-            }, completed: { reply(nil) }))
-        }
-        return {
-            _ = finished.swap(true)
-            group.dispose()
-        }
+                return engine.resources.data(resource: EngineMediaResource(file.resource)) |> filter(\.isComplete)
+            },
+            decode: { file, data in
+                let tintable = forcedTint || isTintable(file)
+                return data.read().map { FrameSourceLoaded(data: $0, tintable: tintable) }
+            },
+            deliver: deliver
+        )
     }
 }
