@@ -4,12 +4,6 @@ import SwiftSignalKit
 import TelegramCore
 
 public typealias EngineItem = TelegramEngine.EngineData.Item
-public let loomReadFolderCounts = folderCounts(Transaction.getChatCountMatchingPredicate)
-private func folderCounts<Predicate>(_ count: @escaping (Transaction) -> (Predicate) -> Int) -> (TelegramEngine, [ChatListFilter], @escaping (ChatListFilter?) -> Predicate?) -> Signal<[(ChatListFilter, Int)], NoError> {
-    { engine, filters, predicate in engine.account.postbox.transaction { transaction in
-        filters.map { ($0, predicate($0).map(count(transaction)) ?? 0) }
-    } }
-}
 public func loomCopyStoredFile(atPath path: String, toPath destination: String) throws { try MediaBoxContent.copyItem(atPath: path, toPath: destination) }
 public func loomReadStoredFileSize(_ path: String) -> Int64? { fileSize(path) }
 func loomMessageCounterStartId(after cursorId: MessageId.Id?) -> MessageId.Id? {
@@ -70,6 +64,11 @@ extension TelegramEngine {
                              tag: HistoryViewInputTag? = nil) -> Signal<(MessageHistoryView, ViewUpdateType, InitialMessageHistoryData?), NoError> {
         account.viewTracker.aroundMessageHistoryViewForLocation(location, index: anchor, anchorIndex: anchor, count: max(2, count),
                                                                fixedCombinedReadStates: nil, tag: tag, appendMessagesFromTheSameGroup: false, orderStatistics: [])
+    }
+    public func loomReadFolderCounts(_ filters: [ChatListFilter], predicate: @escaping (ChatListFilter?) -> ChatListFilterPredicate?) -> Signal<[(ChatListFilter, Int)], NoError> {
+        account.postbox.transaction { transaction in
+            filters.map { ($0, predicate($0).map(transaction.getChatCountMatchingPredicate) ?? 0) }
+        }
     }
     public func loomReadCommunityMessages(_ peerId: EnginePeer.Id) -> Signal<[EngineMessage], NoError> {
         let ignored = Set(Namespaces.Message.allNonRegular).union(Namespaces.Message.allEphemeral)
