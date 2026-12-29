@@ -23,18 +23,13 @@ private final class EditRequests {
     var alerts = 0, toasts = 0
     var notices: Int { alerts + toasts }
 
-    private let info = NetworkEngineResponseInfo(timestamp: 0, networkType: 0, duration: 0)
-
-    func answer(_ error: String) {
-        for request in held.swap([]) { refuse(request, error) }
-    }
-
-    func refuse(_ request: NetworkEngineRequest, _ error: String = "MESSAGE_EDIT_TIME_EXPIRED") {
-        request.completed(.failure(.init(error: MTRpcError(errorCode: 400, errorDescription: error), info: info)))
-    }
-
-    func accept() throws {
-        for request in held.swap([]) { request.completed(.success(.init(result: try XCTUnwrap(request.parse(Data([0x7E, 0xAF, 0x17, 0xE3]))), info: info))) }
+    func answer(_ error: String?, request: NetworkEngineRequest? = nil) throws {
+        let info = NetworkEngineResponseInfo(timestamp: 0, networkType: 0, duration: 0)
+        for item in request.map({ [$0] }) ?? held.swap([]) {
+            try item.completed(error.map {
+                .failure(.init(error: MTRpcError(errorCode: 400, errorDescription: $0), info: info))
+            } ?? .success(.init(result: XCTUnwrap(item.parse(Data([0x7E, 0xAF, 0x17, 0xE3]))), info: info)))
+        }
     }
 }
 
@@ -46,14 +41,27 @@ private extension OpenChat {
     }
 
     func write(_ text: String) {
-        chat.chatInteraction.update { $0.updatedInterfaceState { state in
-            state.editState == nil ? state.withUpdatedInputState(ChatTextInputState(inputText: text)) : state.updatedEditState { $0?.withUpdated(state: ChatTextInputState(inputText: text)) }
-        } }
+        chat.chatInteraction.update { $0.withUpdatedEffectiveInputState(ChatTextInputState(inputText: text)) }
     }
 
-    func submit(_ id: Int32, _ text: String, to requests: EditRequests) {
+    func switchChat(_ peer: Peer, afterClosing: () -> Void = {}) {
+        close()
+        afterClosing()
+        open(peer)
+    }
+
+    func restoredEdit(_ id: Int32 = 60) -> ChatEditState? {
+        let edits = RefusedEdits()
+        edits.restore(context.peerId, from: context.account.postbox)
+        write { _ in () }
+        guard let message = edits.next(in: chat.chatInteraction.editPlace, over: .init()), message.id == MessageId(peerId: anna.id, namespace: Namespaces.Message.Cloud, id: id) else { return nil }
+        return edits.take(message.id, account: context.peerId)?.reopened(in: .init()).editState
+    }
+
+    func submit(_ id: Int32, _ text: String, to requests: EditRequests, prepare: () -> Void = {}) {
         let sent = requests.held.with { $0.count }
         begin(id)
+        prepare()
         write(text)
         chat.chatInteraction.sendMessage(false, nil, nil)
         XCTAssertNil(edited)
@@ -62,21 +70,13 @@ private extension OpenChat {
 
     func refuse(_ requests: EditRequests, _ held: NetworkEngineRequest? = nil, _ error: String = "MESSAGE_EDIT_TIME_EXPIRED") {
         let before = requests.notices
-        if let held { requests.refuse(held, error) } else { requests.answer(error) }
+        XCTAssertNoThrow(try requests.answer(error, request: held))
         XCTAssertTrue(reach { requests.notices == before + 1 })
-    }
-
-    func untilNothingIsPending() {
-        var isEmpty = false
-        let watch = (context.account.pendingUpdateMessageManager.updatingMessageMedia |> deliverOnMainQueue).start(next: { isEmpty = $0.isEmpty })
-        XCTAssertTrue(reach { isEmpty })
-        watch.dispose()
-        settle()
     }
 }
 
 extension ChatHistoryMediaModeTests {
-    private func openEditing() throws -> (OpenChat, EditRequests) {
+    private func openEditing(submit: Bool = false) throws -> (OpenChat, EditRequests) {
         let requests = EditRequests(), chat = try makeChat()
         OfflineRequests.received = { request in
             if String(describing: request.metadata).contains("editMessage") { _ = requests.held.modify { $0 + [request] } }
@@ -97,21 +97,19 @@ extension ChatHistoryMediaModeTests {
             })
         }
         chat.open(anna)
-        return (chat, requests)
-    }
-
-    private func submitAnEdit() throws -> (OpenChat, EditRequests) {
-        let (chat, requests) = try openEditing()
-        chat.submit(60, "typed for ten minutes", to: requests)
+        if submit { chat.submit(60, "typed for ten minutes", to: requests) }
         return (chat, requests)
     }
 
     func testRefusedEditComesBackWithItsTextAndTheReason() throws {
-        let (chat, requests) = try submitAnEdit()
+        let (chat, requests) = try openEditing(submit: true)
         chat.refuse(requests)
         XCTAssertEqual(chat.edited, "typed for ten minutes")
         XCTAssertEqual(requests.alerts, 1)
         XCTAssertEqual(requests.toasts, 0)
+        chat.write("message 60")
+        ChatUnfinishedEdits.store()
+        XCTAssertNil(chat.restoredEdit())
     }
 
     func testUnchangedEditSendsNothingAndAnsweredEditsDoNotComeBack() throws {
@@ -125,8 +123,12 @@ extension ChatHistoryMediaModeTests {
             chat.settle()
             XCTAssertNil(chat.edited)
             XCTAssertEqual(requests.held.with { $0.count }, 1)
-            if isAccepted { try requests.accept() } else { requests.answer("MESSAGE_NOT_MODIFIED") }
-            chat.untilNothingIsPending()
+            try requests.answer(isAccepted ? nil : "MESSAGE_NOT_MODIFIED")
+            var isEmpty = false
+            let watch = (chat.context.account.pendingUpdateMessageManager.updatingMessageMedia |> deliverOnMainQueue).start(next: { isEmpty = $0.isEmpty })
+            XCTAssertTrue(chat.reach { isEmpty })
+            watch.dispose()
+            chat.settle()
             XCTAssertNil(chat.edited)
             XCTAssertEqual(requests.alerts, 0)
         }
@@ -134,18 +136,16 @@ extension ChatHistoryMediaModeTests {
 
     func testRefusedCaptionComesBackWithTheReplacedPhoto() throws {
         let (chat, requests) = try openEditing()
-        chat.begin(60)
-        chat.chat.chatInteraction.update { $0.updatedInterfaceState { $0.updatedEditState { $0?.withUpdatedMedia(photo) } } }
-        chat.write("a new caption")
-        chat.chat.chatInteraction.sendMessage(false, nil, nil)
-        XCTAssertTrue(chat.reach { requests.held.with { $0.count } == 1 })
+        chat.submit(60, "a new caption", to: requests) {
+            chat.chat.chatInteraction.update { $0.updatedInterfaceState { $0.updatedEditState { $0?.withUpdatedMedia(photo) } } }
+        }
         chat.refuse(requests)
         XCTAssertEqual(chat.edited, "a new caption")
         XCTAssertEqual(chat.state.interfaceState.editState?.editMedia, .update(.standalone(media: photo)))
     }
 
     func testRefusedEditOfADeletedMessageSaysSoAndClosesLikeAnyEditOfIt() throws {
-        let (chat, requests) = try submitAnEdit()
+        let (chat, requests) = try openEditing(submit: true)
         chat.write { $0.deleteMessages([MessageId(peerId: anna.id, namespace: Namespaces.Message.Cloud, id: 60)], forEachMedia: nil) }
         chat.refuse(requests, nil, "MESSAGE_ID_INVALID")
         XCTAssertTrue(chat.reach { chat.edited == nil })
@@ -192,7 +192,7 @@ extension ChatHistoryMediaModeTests {
     }
 
     func testRefusedEditDoesNotOpenUnderTheTypingHand() throws {
-        let (chat, requests) = try submitAnEdit()
+        let (chat, requests) = try openEditing(submit: true)
         chat.write("a new message")
         chat.refuse(requests)
         XCTAssertEqual(requests.toasts, 1)
@@ -238,18 +238,29 @@ extension ChatHistoryMediaModeTests {
 
     func testChatClosedWhileAMessageIsBeingSentKeepsTheEdit() throws {
         let (chat, requests, store) = try refuseWhileSending()
-        chat.close()
-        store()
-        chat.open(boris)
+        chat.switchChat(boris, afterClosing: store)
         XCTAssertEqual(requests.notices, 1)
-        chat.close()
-        chat.open(anna)
+        chat.switchChat(anna)
         XCTAssertTrue(chat.reach { chat.edited == "typed for ten minutes" })
         XCTAssertEqual(requests.notices, 1)
     }
 
+    func testAReopenedEditStaysStoredUntilItIsClosed() throws {
+        let (chat, requests) = try openEditing(submit: true)
+        chat.begin(60)
+        ChatUnfinishedEdits.store()
+        chat.chat.chatInteraction.cancelEditing(true)
+        XCTAssertEqual(chat.restoredEdit()?.inputState.inputText, "typed for ten minutes")
+        chat.refuse(requests)
+        XCTAssertEqual(chat.edited, "typed for ten minutes")
+        chat.write("typed for ten minutes!")
+        XCTAssertEqual(chat.restoredEdit()?.inputState.inputText, "typed for ten minutes")
+        chat.chat.chatInteraction.cancelEditing(true)
+        XCTAssertNil(chat.restoredEdit())
+    }
+
     func testRefusedEditWaitsForAnotherEdit() throws {
-        let (chat, requests) = try submitAnEdit()
+        let (chat, requests) = try openEditing(submit: true)
         chat.begin(59)
         chat.write("another edit")
         chat.refuse(requests)
@@ -274,19 +285,17 @@ extension ChatHistoryMediaModeTests {
     }
 
     func testRefusedEditOfAClosedChatComesBackWhenItOpens() throws {
-        let (chat, requests) = try submitAnEdit()
-        chat.close()
-        chat.open(boris)
+        let (chat, requests) = try openEditing(submit: true)
+        chat.switchChat(boris)
         chat.refuse(requests)
         XCTAssertNil(chat.edited)
         XCTAssertEqual(requests.alerts, 0)
-        chat.close()
-        chat.open(anna)
+        chat.switchChat(anna)
         XCTAssertTrue(chat.reach(within: 3) { chat.edited == "typed for ten minutes" })
     }
 
     func testRefusedEditWaitsUnderACoveringWindow() throws {
-        let (chat, requests) = try submitAnEdit()
+        let (chat, requests) = try openEditing(submit: true)
         let environment = AlertsLoomScreens.environment
         AlertsLoomScreens.environment = { _ in chat.context.chatEnvironment }
         let cover = presentModalAlert(for: chat.window, data: ModalAlertData(info: "cover"), completion: { _ in }, cancel: {}, onDeinit: nil, presentation: theme, takeNewData: nil)
@@ -300,7 +309,7 @@ extension ChatHistoryMediaModeTests {
     }
 
     func testRefusedEditStaysOutOfAHiddenChat() throws {
-        let (chat, requests) = try submitAnEdit()
+        let (chat, requests) = try openEditing(submit: true)
         chat.chat.chatInteraction.hiddenChatsFloor = 1
         chat.refuse(requests)
         XCTAssertEqual(requests.toasts, 1)
@@ -343,18 +352,13 @@ extension ChatHistoryMediaModeTests {
     }
 
     func testAnEditKeepsItsLinkPreviewAboveInAnotherChatAndAfterARestart() throws {
-        let (chat, requests) = try openLink(), account = chat.context.peerId, edits = RefusedEdits()
-        for peer in [boris, anna] {
-            chat.close()
-            chat.open(peer)
-        }
+        let (chat, requests) = try openLink()
+        [boris, anna].forEach { chat.switchChat($0) }
         XCTAssertTrue(chat.reach { chat.state.urlPreview != nil })
         chat.write("read https://example.org/rig")
         chat.chat.chatInteraction.sendMessage(false, nil, nil)
         XCTAssertTrue(chat.reach { requests.held.with { $0.first?.payload[6] } == 1 })
-        edits.restore(account, from: chat.context.account.postbox)
-        XCTAssertTrue(chat.reach { edits.next(in: chat.chat.chatInteraction.editPlace, over: .init()) != nil })
-        XCTAssertEqual(edits.take(MessageId(peerId: anna.id, namespace: Namespaces.Message.Cloud, id: 61), account: account)?.reopened(in: .init()).effectiveLinkBelowMessage, false)
+        XCTAssertEqual(chat.restoredEdit(61)?.linkBelowMessage, false)
     }
 
     func testAnEditShowsNoPageOfARemovedLink() throws {
