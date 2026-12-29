@@ -275,7 +275,7 @@ extension ChatController {
         let context = self.context, holder = chatLocationContextHolder, hiddenChats = HiddenChatsContext.context(for: context.account)
         func pins(_ location: ChatLocation, count: Int) -> Signal<ChatHistoryViewUpdate, NoError> {
             preloadedChatHistoryViewForLocation(.Initial(count: count, scrollPosition: nil), context: context, chatLocation: location,
-                                                chatLocationContextHolder: holder, tag: .tag(.pinned), additionalData: [])
+                                                chatLocationContextHolder: holder, tag: .tag(.pinned))
         }
         func pinned(_ messages: [Message], at index: Int) -> ChatPinnedMessage {
             let newer = messages.count - 1 - index
