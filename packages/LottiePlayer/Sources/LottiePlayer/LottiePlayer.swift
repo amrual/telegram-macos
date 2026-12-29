@@ -1,5 +1,7 @@
 import Foundation
+import ContentDigest
 import LottieFrameStorage
+import LottieRenderXPC
 import ColorPalette
 import Strings
 import ImageDecodeXPC
@@ -20,7 +22,21 @@ public protocol LottieRendererBridge: AnyObject {
     func setColor(_ color: PlatformColor, forKeyPath keyPath: String)
 }
 
-public var makeLottieRenderer:((Data, PlatformColor?, Int32?)->LottieRendererBridge?)? = nil
+private let lottieRendererHookLock = NSLock()
+private var defaultLottieRenderer: ((Data, PlatformColor?, Int32?) -> LottieRendererBridge?)?
+private var customLottieRenderer: ((Data, PlatformColor?, Int32?) -> LottieRendererBridge?)?
+
+func installDefaultLottieRenderer(_ factory: @escaping (Data, PlatformColor?, Int32?) -> LottieRendererBridge?) {
+    lottieRendererHookLock.withLock {
+        defaultLottieRenderer = factory
+        customLottieRenderer = nil
+    }
+}
+
+public var makeLottieRenderer: ((Data, PlatformColor?, Int32?) -> LottieRendererBridge?)? {
+    get { lottieRendererHookLock.withLock { customLottieRenderer ?? defaultLottieRenderer } }
+    set { lottieRendererHookLock.withLock { customLottieRenderer = newValue } }
+}
 
 public let lottieThreadPool: ThreadPool = ThreadPool(threadCount: 4, threadPriority: 1.0)
 private let webPThreadPool = ThreadPool(threadCount: 4, threadPriority: 1.0)
@@ -636,9 +652,9 @@ private final class PlayerRenderer {
             }
             return
         }
-        if Thread.isMainThread, case let .ready(container) = self.animation.initialize(waitingForService: false) {
+        if Thread.isMainThread, let factory = self.animation.testContainerFactory {
             self.isInitializing = false
-            self.completeInitialization(container)
+            self.completeInitialization(factory())
             return
         }
         let animation = self.animation
@@ -1503,166 +1519,45 @@ final class WebmRenderer: WebmFrameCache, RenderContainer {
 }
 
 
-private final class LottieRenderer : RenderContainer {
-    var hasTerminalFailure: Bool { return failureCheck.with { $0 }?() ?? false }
-    private let failureCheck: Atomic<(() -> Bool)?>
-    
+private final class LottieRenderer: RenderContainer {
+    var hasTerminalFailure: Bool { bridge.hasTerminalFailure }
     private let animation: LottieAnimation
-    private let bridgeValue: Atomic<LottieRendererBridge?>
-    private let appliedColors: Atomic<[(String, PlatformColor)]> = Atomic(value: [])
-    private let restoreState: Atomic<(restored: Bool, attempts: Int, retryAt: CFAbsoluteTime)> = Atomic(value: (false, 0, 0))
-    private let fileSupplyment: LottieFileSupplyment?
-    private let loopHadFallback = Atomic<Bool>(value: false)
-    private let animationFps: Int32
-    private let animationEndFrame: Int32
-    private let animationStartFrame: Int32
-    
-    init(animation: LottieAnimation, bridge: LottieRendererBridge?, fileSupplyment: LottieFileSupplyment?) {
-        self.animation = animation
-        self.bridgeValue = Atomic(value: bridge)
-        self.failureCheck = Atomic(value: bridge?.terminalFailureCheck)
-        self.fileSupplyment = fileSupplyment
-        self.animationFps = bridge?.fps() ?? fileSupplyment?.fps ?? 60
-        self.animationEndFrame = bridge?.endFrame() ?? fileSupplyment?.endFrame ?? 0
-        self.animationStartFrame = bridge?.startFrame() ?? fileSupplyment?.startFrame ?? 0
+    private let bridge: LottieRendererBridge
+    private let mirroredInSource: Bool
+
+    init(animation: LottieAnimation, bridge: LottieRendererBridge, mirroredInSource: Bool) {
+        (self.animation, self.bridge, self.mirroredInSource) = (animation, bridge, mirroredInSource)
     }
-    private var bridge: LottieRendererBridge? {
-        return bridgeValue.with { $0 }
-    }
-    var fps: Int {
-        return max(min(Int(animationFps), self.animation.maximumFps), 24)
-    }
-    var mainFps: Int {
-        return Int(animationFps)
-    }
-    var endFrame: Int32 {
-        return animationEndFrame
-    }
-    var startFrame: Int32 {
-        return animationStartFrame
-    }
-    
-    func setColor(_ color: PlatformColor, keyPath: String) {
-        _ = self.appliedColors.modify { current in
-            var current = current
-            current.removeAll(where: { $0.0 == keyPath })
-            current.append((keyPath, color))
-            return current
-        }
-        self.bridge?.setColor(color, forKeyPath: keyPath)
-    }
-    
-    func cacheFrame(_ current: RenderedFrame) {
-        if let fileSupplyment = fileSupplyment, (current as? RenderedLottieFrame)?.fromCache != true, self.bridge != nil {
-            fileSupplyment.addFrame(pixels: current.pixels!, frame: current.frame)
-        }
-    }
+
+    var fps: Int { max(min(Int(bridge.fps()), animation.maximumFps), 24) }
+    var mainFps: Int { Int(bridge.fps()) }
+    var endFrame: Int32 { bridge.endFrame() }
+    var startFrame: Int32 { bridge.startFrame() }
+    func setColor(_ color: PlatformColor, keyPath: String) { bridge.setColor(color, forKeyPath: keyPath) }
+
     func markFinished() {
-        let hadFallback = self.loopHadFallback.swap(false)
-        guard lottieShouldMarkCacheFinished(playPolicy: self.animation.playPolicy, loopHadFallback: hadFallback) else {
-            return
-        }
-        if let fileSupplyment = fileSupplyment {
-            fileSupplyment.markFinished()
-            if !self.restoreState.with({ $0.restored }) {
-                _ = self.bridgeValue.swap(nil)
-            }
-        }
+        guard animation.liveTime > 0, lottieShouldMarkCacheFinished(playPolicy: animation.playPolicy, loopHadFallback: false) else { return }
+        (bridge as? LottieFrameSourceSession)?.park()
     }
-    private func restoreBridge() -> LottieRendererBridge? {
-        let now = CFAbsoluteTimeGetCurrent()
-        if self.restoreState.with({ now < $0.retryAt }) {
+
+    func renderWaiting(at frame: Int32, timeout: TimeInterval) -> RenderedFrame? { renderFrame(at: frame, frames: [], previousFrame: nil, timeout: timeout) }
+    func render(at frame: Int32, frames: [RenderedFrame], previousFrame: RenderedFrame?) -> RenderedFrame? { renderFrame(at: frame, frames: frames, previousFrame: previousFrame, timeout: nil) }
+
+    private func renderFrame(at frame: Int32, frames: [RenderedFrame], previousFrame: RenderedFrame?, timeout: TimeInterval?) -> RenderedFrame? {
+        guard frame >= 0, frame < endFrame else { return nil }
+        let width = Int(animation.size.width) * animation.backingScale, height = Int(animation.size.height) * animation.backingScale
+        let bytesPerRow = LoomBitmap.rowBytes(width), bufferSize = height * bytesPerRow
+        guard width > 0, height > 0, bufferSize > 0, var pixels = LottieFrameBufferPool.shared.take(bufferSize), pixels.count >= bufferSize else { return nil }
+        if !mirroredInSource { for index in pixels.indices { pixels[index] = 0 } }
+        let ok = timeout.map {
+            bridge.renderFrameWaiting(with: frame, pixels: &pixels, width: Int32(width), height: Int32(height), bytesPerRow: Int32(bytesPerRow), timeout: $0)
+        } ?? bridge.renderFrameIfPossible(with: frame, pixels: &pixels, width: Int32(width), height: Int32(height), bytesPerRow: Int32(bytesPerRow))
+        guard ok else {
+            LottieFrameBufferPool.shared.give(pixels, size: bufferSize)
+            if let held = (frames.last ?? previousFrame) as? RenderedLottieFrame, held._image != nil { return RenderedLottieFrame(reusing: held, frame: frame) }
             return nil
         }
-        guard let bridge = self.animation.makeBridge() else {
-            _ = self.restoreState.modify { state in
-                let attempts = state.attempts + 1
-                return (state.restored, attempts, now + lottieRetryDelay(attempts: attempts))
-            }
-            return nil
-        }
-        _ = self.restoreState.modify { _ in (true, 0, 0) }
-        _ = self.bridgeValue.swap(bridge)
-        _ = self.failureCheck.swap(bridge.terminalFailureCheck)
-        for (keyPath, color) in self.appliedColors.with({ $0 }) {
-            bridge.setColor(color, forKeyPath: keyPath)
-        }
-        return bridge
-    }
-    func renderWaiting(at frame: Int32, timeout: TimeInterval) -> RenderedFrame? {
-        return self.render(at: frame, frames: [], previousFrame: nil, timeout: timeout)
-    }
-
-    func render(at frame: Int32, frames: [RenderedFrame], previousFrame: RenderedFrame?) -> RenderedFrame? {
-        return self.render(at: frame, frames: frames, previousFrame: previousFrame, timeout: nil)
-    }
-
-    private func render(at frame: Int32, frames: [RenderedFrame], previousFrame: RenderedFrame?, timeout: TimeInterval?) -> RenderedFrame? {
-        let s:(w: Int, h: Int) = (w: Int(animation.size.width) * animation.backingScale, h: Int(animation.size.height) * animation.backingScale)
-        
-        var data: [UInt8]?
-        var fromCache = false
-        var reusable: RenderedLottieFrame?
-
-        if let fileSupplyment = fileSupplyment {
-            let previous = frame == startFrame ? nil : frames.last ?? previousFrame
-            if let previous = previous as? RenderedLottieFrame, previous.fromCache, previous._image != nil {
-                reusable = previous
-            }
-            switch fileSupplyment.readFrame(frame: Int(frame), previousFrame: reusable.flatMap { Int($0.frame) }) {
-            case let .decoded(value):
-                data = value
-                fromCache = true
-                reusable = nil
-            case .sameAsPrevious:
-                break
-            case .none:
-                reusable = nil
-            }
-        }
-        if frame >= endFrame {
-            return nil
-        }
-        if let reusable = reusable {
-            return RenderedLottieFrame(reusing: reusable, frame: frame)
-        }
-        if data == nil {
-            let bridge = self.bridge ?? (fileSupplyment != nil ? restoreBridge() : nil)
-            func renderFrame(s: (w: Int, h: Int), bridge: LottieRendererBridge?, frame: Int32) -> [UInt8]? {
-                let bytesPerRow = LoomBitmap.rowBytes(s.w)
-                let bufferSize = s.h * bytesPerRow
-                guard let bridge, var pixels = LottieFrameBufferPool.shared.take(bufferSize), pixels.count >= bufferSize else {
-                    return nil
-                }
-                for index in pixels.indices {
-                    pixels[index] = 0
-                }
-                let result: Bool
-                if let timeout = timeout {
-                    result = bridge.renderFrameWaiting(with: frame, pixels: &pixels, width: Int32(s.w), height: Int32(s.h), bytesPerRow: Int32(bytesPerRow), timeout: timeout)
-                } else {
-                    result = bridge.renderFrameIfPossible(with: frame, pixels: &pixels, width: Int32(s.w), height: Int32(s.h), bytesPerRow: Int32(bytesPerRow))
-                }
-                guard result else {
-                    LottieFrameBufferPool.shared.give(pixels, size: bufferSize)
-                    return nil
-                }
-                return pixels
-            }
-
-            data = renderFrame(s: s, bridge: bridge, frame: frame)
-            if data == nil, let held = (frames.last ?? previousFrame) as? RenderedLottieFrame, held._image != nil {
-                _ = self.loopHadFallback.swap(true)
-                return RenderedLottieFrame(reusing: held, frame: frame)
-            }
-        }
-
-
-        if let data = data {
-            return RenderedLottieFrame(key: animation.key, fps: fps, frame: frame, size: animation.size, pixels: data, backingScale: self.animation.backingScale, fromCache: fromCache)
-        }
-
-        return nil
+        return RenderedLottieFrame(key: animation.key, fps: fps, frame: frame, size: animation.size, pixels: pixels, backingScale: animation.backingScale, fromCache: mirroredInSource)
     }
 }
 
@@ -1779,6 +1674,18 @@ public final class LottieAnimation : ValueEquatable {
     }
     
     
+    fileprivate func frameSourceDescriptor(colors: [LottieColor]) -> FrameSourceDescriptor {
+        let contentId: String
+        switch key.key {
+        case let .media(id?): contentId = "media/\(id.namespace)/\(id.id)"
+        case .media(nil): contentId = "sha256/" + SHA256Digest.hexadecimal(SHA256Digest.hash(compressed))
+        case let .bundle(name): contentId = "bundle/\(name)"
+        }
+        let base = colors.first(where: { $0.keyPath == "" }).map { frameSourceColor($0.color) }
+        let keyPaths = colors.filter { !$0.keyPath.isEmpty }.map { FrameSourceKeyPathColor(keyPath: $0.keyPath, color: frameSourceColor($0.color)) }
+        return FrameSourceDescriptor(contentId: contentId, fitzModifier: key.fitzModifier, baseColor: base, keyPathColors: keyPaths, mirror: key.mirror)
+    }
+
     fileprivate func makeBridge() -> LottieRendererBridge? {
         guard !self.compressed.isEmpty else { return nil }
         let color = self.colors.first(where: { $0.keyPath == "" })?.color
@@ -1790,69 +1697,33 @@ public final class LottieAnimation : ValueEquatable {
     }
 
     public func initialize() -> RenderContainer? {
-        if case let .ready(container) = self.initialize(waitingForService: true) {
-            return container
-        }
-        return nil
-    }
-
-    fileprivate enum Initialization {
-        case ready(RenderContainer?)
-        case needsRenderer
-    }
-
-    fileprivate func initialize(waitingForService: Bool) -> Initialization {
-        if let factory = self.testContainerFactory {
-            return .ready(factory())
-        }
+        if let factory = self.testContainerFactory { return factory() }
         switch type {
         case .lottie:
-            if !self.compressed.isEmpty {
-                let fileSupplyment: LottieFileSupplyment?
-                switch self.cache {
-                case .temporaryLZ4:
-                    fileSupplyment = LottieFileSupplyment(self, bufferSize: bufferSize, queue: Queue())
-                case .none:
-                    fileSupplyment = nil
-                }
-                
-                if fileSupplyment?.isFinished == true {
-                    return .ready(LottieRenderer(animation: self, bridge: nil, fileSupplyment: fileSupplyment))
-                }
-                if !waitingForService {
-                    return .needsRenderer
-                }
-                if let bridge = self.makeBridge() {
-                    fileSupplyment?.initialize(fps: bridge.fps(), startFrame: bridge.startFrame(), endFrame: bridge.endFrame())
-                    return .ready(LottieRenderer(animation: self, bridge: bridge, fileSupplyment: fileSupplyment))
+            guard !self.compressed.isEmpty else { return nil }
+            if lottieRendererHookLock.withLock({ customLottieRenderer }) == nil, let source = FrameSource.shared {
+                let desc = frameSourceDescriptor(colors: colors)
+                return LottieFrameSourceSession(source: source, descriptor: desc, data: compressed, cache: liveTime > 0).map {
+                    LottieRenderer(animation: self, bridge: $0, mirroredInSource: true)
                 }
             }
+            return self.makeBridge().map { LottieRenderer(animation: self, bridge: $0, mirroredInSource: false) }
         case .webp:
-            if !waitingForService { return .needsRenderer }
-            let data = self.compressed
-            if !data.isEmpty {
-                if let decoder = RemoteWebPImageDecoder(data: data) {
-                    return .ready(WebPRenderer(animation: self, decoder: decoder))
-                }
-            }
+            return self.compressed.isEmpty ? nil : RemoteWebPImageDecoder(data: self.compressed).map { WebPRenderer(animation: self, decoder: $0) }
         case .webm:
-            if let path = String(data: self.compressed, encoding: .utf8),
-               let layout = WebmFrameLayout(size: size, backingScale: backingScale, bytesPerRow: { width, height in
-                   MediaDecodeLimits.validDimensions(width: width, height: height) ? LoomBitmap.rowBytes(width) : nil
-               }) {
-                let fileSupplyment: LottieFileSupplyment?
-                switch self.cache {
-                case .temporaryLZ4:
-                    fileSupplyment = LottieFileSupplyment(self, bufferSize: layout.byteCount, queue: Queue(), comparesFrames: false)
-                case .none:
-                    fileSupplyment = nil
-                }
-                let reader = WebmExportReader(path: path, layout: layout, unpremultiply: webmUnpremultiplyAlpha,
-                                              cachedFps: Int(fileSupplyment?.fps ?? 0), cacheFinished: fileSupplyment?.isFinished == true)
-                return .ready(WebmExportRenderer(animation: self, reader: reader, fileSupplyment: fileSupplyment))
+            guard let path = String(data: self.compressed, encoding: .utf8),
+                  let layout = WebmFrameLayout(size: size, backingScale: backingScale, bytesPerRow: { width, height in
+                      MediaDecodeLimits.validDimensions(width: width, height: height) ? LoomBitmap.rowBytes(width) : nil
+                  }) else { return nil }
+            let fileSupplyment: LottieFileSupplyment?
+            switch self.cache {
+            case .temporaryLZ4: fileSupplyment = LottieFileSupplyment(self, bufferSize: layout.byteCount, queue: Queue(), comparesFrames: false)
+            case .none: fileSupplyment = nil
             }
+            let reader = WebmExportReader(path: path, layout: layout, unpremultiply: webmUnpremultiplyAlpha,
+                                          cachedFps: Int(fileSupplyment?.fps ?? 0), cacheFinished: fileSupplyment?.isFinished == true)
+            return WebmExportRenderer(animation: self, reader: reader, fileSupplyment: fileSupplyment)
         }
-        return .ready(nil)
     }
 }
 

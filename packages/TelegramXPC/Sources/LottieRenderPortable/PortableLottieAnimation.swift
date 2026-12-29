@@ -27,6 +27,7 @@ package final class PortableLottieAnimation: LottieAnimationRendering {
     private static func open(_ json: [UInt8]) -> OpaquePointer? { tlottie_native_open(json, json.count) }
 
     package var lottieTiming: (start: Int32, end: Int32, fps: Int32) { (0, size.frames, size.rate) }
+    package var lottieSize: (width: Int32, height: Int32) { (size.width, size.height) }
 
     package func setColor(_ color: LottieColorValue) {
         colors.removeAll { $0.keyPath == color.keyPath }

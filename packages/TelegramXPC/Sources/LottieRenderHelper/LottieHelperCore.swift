@@ -4,6 +4,7 @@ import PlatformServices
 
 package protocol LottieAnimationRendering: AnyObject {
     var lottieTiming: (start: Int32, end: Int32, fps: Int32) { get }
+    var lottieSize: (width: Int32, height: Int32) { get }
     func setColor(_ color: LottieColorValue)
     func renderedFrame(_ index: Int32, width: Int32, height: Int32, bytesPerRow: Int32) -> Data?
     func draw(_ batch: LottieFrameBatch, onto surface: AnyObject) -> Bool
@@ -66,10 +67,12 @@ package final class LottieHelperCore {
         guard let settings = try? JSONDecoder().decode(LottieRenderOptions.self, from: options), settings.isValid else { return .failure(.malformedInput) }
         guard lock.withLock({ instances.beginOpen() }) else { return .failure(.resourceLimit) }
         let animation = prepareLottieInput(input, options: settings, inflateGzip: inflateGzip).flatMap(load)
-        let timing = animation?.lottieTiming
-        let isValid = timing.map { LottieRenderLimits.isValidTiming(start: $0.start, end: $0.end, fps: $0.fps) } ?? false
+        let timing = animation?.lottieTiming, size = animation?.lottieSize
+        let isValid = timing.map { LottieRenderLimits.isValidTiming(start: $0.start, end: $0.end, fps: $0.fps) } == true
+            && size.map { LottieRenderLimits.isValidDimensions(width: $0.width, height: $0.height) } == true
         let id = lock.withLock { instances.finishOpen(isValid ? animation.map(Instance.init) : nil) }
-        guard let id, let timing, let reply = LottieOpenReply(id: id, start: timing.start, end: timing.end, fps: timing.fps) else {
+        guard let id, let timing, let size,
+              let reply = LottieOpenReply(id: id, start: timing.start, end: timing.end, fps: timing.fps, width: size.width, height: size.height) else {
             return .failure(animation == nil ? .malformedInput : .unsupportedInput)
         }
         return .success(reply.encode())

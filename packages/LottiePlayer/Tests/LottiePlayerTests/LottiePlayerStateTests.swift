@@ -1,4 +1,5 @@
 import Colors
+import PlatformServices
 import XCTest
 import Foundation
 import SwiftSignalKit
@@ -469,5 +470,70 @@ final class LottiePlayerStateTests: XCTestCase {
         guard case .failed = renderer.renderResult(at: 3, frames: [], previousFrame: nil) else { return XCTFail("Expected a failure") }
         XCTAssertEqual(renderer.endFrame, 180)
         XCTAssertEqual(webm.cache.endFrame, 0)
+    }
+
+    func testFrameSourceHundredIdenticalEmojiOpenOnceAndPreserveBehavior() throws {
+        final class MockSource: FrameSourceProviding {
+            private let lock = NSLock()
+            private var sinks: [FrameSourceSink] = []
+            var openCalls: [String] = [], parkedKeys: [String] = [], closedKeys: [String] = [], cachedFlags: [Bool] = [], lastDescriptor: FrameSourceDescriptor?
+            func register(_ descriptor: FrameSourceDescriptor, load: @escaping FrameSourceLoader) -> FrameSourceRegistration? {
+                lock.withLock { lastDescriptor = descriptor }
+                return FrameSourceRegistration(key: "\(descriptor.contentId)-\(descriptor.mirror)-\(descriptor.keyPathColors.count)") {}
+            }
+            func resolve(_ prefix: String, _ resolver: @escaping (String) -> FrameSourceResolved?) {}
+            func attach(_ sink: FrameSourceSink?) {
+                lock.withLock {
+                    guard let sink else { return sinks.removeAll() }
+                    if !sinks.contains(where: { $0 === sink }) { sinks.append(sink) }
+                }
+            }
+            func open(_ key: String) {
+                lock.withLock { () -> [FrameSourceSink] in
+                    openCalls.append(key)
+                    return sinks
+                }.forEach { $0.opened(key, info: FrameSourceInfo(width: 64, height: 64, frames: 4, rate: 30, tintable: false)) }
+            }
+            func frames(_ request: UInt64, key: String, first: Int, count: Int, step: Int, width: Int32, height: Int32) {
+                frames(request, key: key, first: first, count: count, step: step, width: width, height: height, cache: false)
+            }
+            func frames(_ request: UInt64, key: String, first: Int, count: Int, step: Int, width: Int32, height: Int32, cache: Bool) {
+                let rowBytes = Int(width) * 4
+                let bytes = Data((0 ..< count).flatMap { Data(repeating: UInt8(truncatingIfNeeded: first + $0 * step + 1), count: rowBytes * Int(height)) })
+                lock.withLock { () -> [FrameSourceSink] in
+                    cachedFlags.append(cache)
+                    return sinks
+                }.forEach { $0.frames(request, pixels: FrameSourcePixels(rowBytes: rowBytes, bytes: bytes, isLast: first + (count - 1) * step >= 3)) }
+            }
+            func park(_ key: String) { lock.withLock { parkedKeys.append(key) } }
+            func close(_ key: String) { lock.withLock { closedKeys.append(key) } }
+        }
+        let previousSource = FrameSource.shared, previousRenderer = makeLottieRenderer, mock = MockSource()
+        defer {
+            FrameSource.install(previousSource)
+            makeLottieRenderer = previousRenderer
+        }
+        FrameSource.install(mock)
+        makeLottieRenderer = nil
+        let key = LottieAnimationEntryKey(key: .media(MediaId(namespace: 0, id: 999)), size: CGSize(width: 16, height: 16), backingScale: 1, mirror: true)
+        let makeAnim = { LottieAnimation(compressed: Data([1, 2, 3]), key: key, cachePurpose: .temporaryLZ4(.chat), playPolicy: .once, maximumFps: 30) }
+        XCTAssertNil(makeAnim().initialize())
+        XCTAssertTrue(mock.openCalls.isEmpty)
+        let done = DispatchSemaphore(value: 0)
+        final class Box { var items: [RenderContainer] = [] }
+        let box = Box()
+        DispatchQueue.global().async {
+            box.items = (0 ..< 100).compactMap { _ in makeAnim().initialize() }
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual([box.items.count, Set(mock.openCalls).count], [100, 1])
+        XCTAssertEqual(mock.lastDescriptor?.mirror, true)
+        let first = try XCTUnwrap(box.items[0].render(at: 0, frames: [], previousFrame: nil))
+        XCTAssertTrue(first.frame == 0 && first.image != nil && mock.cachedFlags.first == true)
+        box.items[0].markFinished()
+        XCTAssertFalse(mock.parkedKeys.isEmpty)
+        box.items.removeAll()
+        XCTAssertEqual(mock.closedKeys.count, 100)
     }
 }

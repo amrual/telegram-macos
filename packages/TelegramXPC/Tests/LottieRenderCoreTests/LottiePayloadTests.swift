@@ -61,15 +61,20 @@ final class LottiePayloadTests: XCTestCase {
 
     func testRepliesMustMatchTheRequest() throws {
         let open = LottiePayload.open(input: Data([1]), options: Data())
-        let reply = try XCTUnwrap(LottieOpenReply(id: 1, start: 0, end: 2, fps: 30))
+        let reply = try XCTUnwrap(LottieOpenReply(id: 1, start: 0, end: 2, fps: 30, width: 64, height: 64))
+        XCTAssertEqual(reply.encode().count, 28)
         XCTAssertEqual(LottieOpenReply(reply.encode()), reply)
         XCTAssertTrue(open.acceptsReply(reply.encode()))
+        XCTAssertFalse(open.acceptsReply(reply.encode().prefix(20)))
+        XCTAssertNil(LottieOpenReply(Data(reply.encode().prefix(20))))
         XCTAssertFalse(open.acceptsReply(reply.encode().dropLast()))
         XCTAssertFalse(open.acceptsReply(reply.encode() + Data([0])))
         var invalid = reply.encode()
         invalid[19] = 0
         XCTAssertFalse(open.acceptsReply(invalid))
-        XCTAssertNil(LottieOpenReply(id: 0, start: 0, end: 1, fps: 30))
+        XCTAssertNil(LottieOpenReply(id: 0, start: 0, end: 1, fps: 30, width: 64, height: 64))
+        XCTAssertNil(LottieOpenReply(id: 1, start: 0, end: 1, fps: 30, width: 0, height: 64))
+        XCTAssertNil(LottieOpenReply(id: 1, start: 0, end: 1, fps: 30, width: 64, height: LottieRenderLimits.maximumSide + 1))
         XCTAssertTrue(render(.reply).acceptsReply(Data(count: 72)))
         XCTAssertFalse(render(.reply).acceptsReply(Data(count: 64) + Data([0xff, 0, 0, 0, 0, 0, 0, 0])))
         for length in [0, 8, 48, 63, 64, 65, 71, 73] { XCTAssertFalse(render(.reply).acceptsReply(Data(count: length))) }

@@ -42,6 +42,7 @@ extension LottieHelperCore {
 
 extension TLottieBridge: LottieAnimationRendering {
     package var lottieTiming: (start: Int32, end: Int32, fps: Int32) { (startFrame(), endFrame(), fps()) }
+    package var lottieSize: (width: Int32, height: Int32) { (width(), height()) }
 
     package func setColor(_ color: LottieColorValue) {
         setColor(red: color.red, green: color.green, blue: color.blue, forKeyPath: color.keyPath)

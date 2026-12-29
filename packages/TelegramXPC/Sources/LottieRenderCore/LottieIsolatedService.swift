@@ -15,7 +15,7 @@ extension LottieOperation {
 
     var maximumReplyBytes: Int {
         switch self {
-        case .open: return 20
+        case .open: return LottieOpenReply.byteCount
         case .render: return IsolatedFrame.maximumPayloadBytes
         case .draw, .drawOnto: return LottieRenderReply.timingBytes
         case .close, .warmUp: return 0

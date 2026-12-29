@@ -136,22 +136,24 @@ package enum LottiePayload: Equatable {
 }
 
 package struct LottieOpenReply: Equatable {
+    package static let byteCount = 28
     package let id: Int64
     package let start: Int32
     package let end: Int32
     package let fps: Int32
+    package let width: Int32
+    package let height: Int32
 
-    package init?(id: Int64, start: Int32, end: Int32, fps: Int32) {
-        guard id > 0, LottieRenderLimits.isValidTiming(start: start, end: end, fps: fps) else { return nil }
-        self.id = id
-        self.start = start
-        self.end = end
-        self.fps = fps
+    package init?(id: Int64, start: Int32, end: Int32, fps: Int32, width: Int32, height: Int32) {
+        guard id > 0, LottieRenderLimits.isValidTiming(start: start, end: end, fps: fps),
+              LottieRenderLimits.isValidDimensions(width: width, height: height) else { return nil }
+        (self.id, self.start, self.end, self.fps, self.width, self.height) = (id, start, end, fps, width, height)
     }
 
     package init?(_ body: Data) {
-        guard let reply = IsolatedReader.read(body, { body in
-            LottieOpenReply(id: try body.integer(), start: try body.integer(), end: try body.integer(), fps: try body.integer())
+        guard body.count == Self.byteCount, let reply = IsolatedReader.read(body, { body in
+            LottieOpenReply(id: try body.integer(), start: try body.integer(), end: try body.integer(), fps: try body.integer(),
+                            width: try body.integer(), height: try body.integer())
         }) ?? nil else { return nil }
         self = reply
     }
@@ -159,7 +161,7 @@ package struct LottieOpenReply: Equatable {
     package func encode() -> Data {
         var body = IsolatedWriter()
         body.put(id)
-        for value in [start, end, fps] { body.put(value) }
+        for value in [start, end, fps, width, height] { body.put(value) }
         return body.data
     }
 }

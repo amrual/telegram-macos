@@ -10,6 +10,7 @@ final class LottieIsolatedTests: XCTestCase {
         var colors: [String] = []
         var drawn: [ObjectIdentifier] = []
         let lottieTiming: (start: Int32, end: Int32, fps: Int32) = (0, 30, 30)
+        let lottieSize: (width: Int32, height: Int32) = (512, 256)
 
         func setColor(_ color: LottieColorValue) { colors.append(color.keyPath) }
         func draw(_ batch: LottieFrameBatch, onto surface: AnyObject) -> Bool {
@@ -103,7 +104,7 @@ final class LottieIsolatedTests: XCTestCase {
     func testBatchesRoundTripWithTheirRenderTime() throws {
         let (client, _) = makeClient()
         let animation = try open(client)
-        XCTAssertEqual([animation.start, animation.end, animation.fps], [0, 30, 30])
+        XCTAssertEqual([animation.start, animation.end, animation.fps, animation.width, animation.height], [0, 30, 30, 512, 256])
         let batch = try render(client, animation, frame: 2, count: 3, step: 2).get()
         XCTAssertEqual(batch.frames, [2, 4, 6].map { Data(repeating: $0, count: 32) })
         XCTAssertEqual(batch.duration, 0.01, accuracy: 1e-6)
@@ -188,7 +189,7 @@ final class LottieIsolatedTests: XCTestCase {
             override = { _ in .unchecked(body) }
             XCTAssertEqual(error(render(compromised, other)), .invalidReply)
             XCTAssertFalse(compromised.isLive(other))
-            XCTAssertTrue(compromised.policy.hasTerminalFailure(other.key))
+            XCTAssertTrue(compromised.hasTerminalFailure(other.key))
             override = nil
             XCTAssertEqual(error(wait { compromised.open(Data("animation".utf8), completion: $0) }), .invalidRequest)
         }
@@ -213,7 +214,7 @@ final class LottieIsolatedTests: XCTestCase {
         let (client, _) = makeClient(), culprit = try open(client)
         override = { _ in .blamedCrash }
         XCTAssertEqual(error(render(client, culprit)), .crashed)
-        XCTAssertTrue(client.policy.hasTerminalFailure(culprit.key))
+        XCTAssertTrue(client.hasTerminalFailure(culprit.key))
         XCTAssertFalse(client.isLive(culprit))
         override = nil
         XCTAssertEqual(error(wait { client.open(Data("animation".utf8), completion: $0) }), .invalidRequest)
@@ -228,7 +229,7 @@ final class LottieIsolatedTests: XCTestCase {
             override = { _ in .crash }
             XCTAssertEqual(error(render(client, animation)), .connectionLost)
             override = nil
-            XCTAssertEqual([client.policy.suspicionCount(animation.key), client.policy.failureCount(animation.key)], round == 1 ? [1, 0] : [0, 1])
+            XCTAssertEqual([client.suspicionCount(animation.key), client.failureCount(animation.key)], round == 1 ? [1, 0] : [0, 1])
         }
     }
 

@@ -380,21 +380,21 @@ func lottie() {
     let name = "LottieRenderService", side: Int32 = 128
     guard let url = Bundle.main.url(forResource: "menu_bookmark", withExtension: "tgs"), let data = try? Data(contentsOf: url) else { return check(false, "\(name): the animation is bundled") }
     let pool = LottieRenderPool.install { print("     " + $0) }
-    func pixels(_ renderer: LottieRemoteRenderer, _ frame: Int32) -> [UInt8]? {
+    func pixels(_ session: LottieFrameSourceSession, _ frame: Int32) -> [UInt8]? {
         var pixels = [UInt8](repeating: 0, count: Int(side * side * 4))
-        return renderer.renderFrameWaiting(with: frame, pixels: &pixels, width: side, height: side, bytesPerRow: side * 4, timeout: 10) ? pixels : nil
+        return session.render(frame: frame, pixels: &pixels, width: side, height: side, bytesPerRow: side * 4, timeout: 10) ? pixels : nil
     }
     let client = LottieIsolatedClient(), opened = Answers<LottieIsolatedAnimation?>(), drawn = Answers<Bool>(), first = Answers<Bool>(), lost = Answers<Bool>(), next = Answers<Bool>()
     let batch = LottieFrameBatch(frame: 0, count: 1, step: 1, width: side, height: side, bytesPerRow: side * 4)!
-    var renderer: LottieRemoteRenderer?, before: [[UInt8]?] = []
+    var session: LottieFrameSourceSession?, before: [[UInt8]?] = []
     let ready = Answers<Bool>()
     DispatchQueue.global().async {
-        renderer = pool.makeRenderer(data: data)
-        before = renderer.map { renderer in (0 ..< 12).map { pixels(renderer, $0) } } ?? []
+        session = LottieFrameSourceSession(source: pool.frameSource, descriptor: FrameSourceDescriptor(contentId: "harness/bookmark"), data: data)
+        before = session.map { session in (0 ..< 12).map { pixels(session, $0) } } ?? []
         ready.add(true)
     }
     check(ready.wait(1) == [true] && before.count == 12 && before.allSatisfy { $0?.contains { $0 != 0 } == true }, "\(name): draws 12 frames of a real animation")
-    guard let renderer else { return }
+    guard let session else { return }
     client.open(data) { opened.add(try? $0.get()) }
     guard let animation = opened.wait(1).first ?? nil else { return check(false, "\(name): opens an animation") }
     killMidRequest(name, warmUp: {
@@ -408,7 +408,7 @@ func lottie() {
     }, next: {
         DispatchQueue.global().async {
             _ = lost.wait(1)
-            next.add((0 ..< 12).map { pixels(renderer, $0) } == before)
+            next.add((0 ..< 12).map { pixels(session, $0) } == before)
         }
     }, results: { (first.wait(1), next.wait(1, seconds: 30)) })
     client.render(animation, batch) { drawn.add((try? $0.get()) != nil) }

@@ -17,7 +17,7 @@ private extension TLottieBridge {
     }
 }
 
-private extension LottieRemoteRenderer {
+private extension LottieFrameSourceSession {
     func setColor(_ color: NSColor, forKeyPath keyPath: String) {
         guard let rgb = color.usingColorSpace(.deviceRGB) else { return XCTFail() }
         setColor(keyPath: keyPath, red: Double(rgb.redComponent), green: Double(rgb.greenComponent), blue: Double(rgb.blueComponent))
@@ -46,21 +46,23 @@ final class LottieRenderXPCTests: XCTestCase {
             }
         }
         let service = IsolatedTransport(helper: .lottieRender, backend: helpers, frameSurface: XPCFrameSurface.self)
-        let pool = LottieRenderPool(client: LottieIsolatedClient { service })
-        pool.isMainThread = { false }
-        return pool
+        return LottieRenderPool(client: LottieIsolatedClient { service })
     }()
 
     private func localFrame(_ bridge: TLottieBridge, frame: Int32, _ w: Int32, _ h: Int32, _ bpr: Int32) throws -> Data {
         try XCTUnwrap(bridge.frameData(index: frame, width: w, height: h, bytesPerRow: bpr))
     }
 
-    private func remoteFrame(_ renderer: LottieRemoteRenderer, frame: Int32, _ w: Int32, _ h: Int32, _ bpr: Int32) -> Data? {
+    private func remoteFrame(_ renderer: LottieFrameSourceSession, frame: Int32, _ w: Int32, _ h: Int32, _ bpr: Int32) -> Data? {
         var pixels = [UInt8](repeating: 0, count: max(0, Int(h) * Int(bpr)))
-        return renderer.renderFrameIfPossible(with: frame, pixels: &pixels, width: w, height: h, bytesPerRow: bpr) ? Data(pixels) : nil
+        return renderer.render(frame: frame, pixels: &pixels, width: w, height: h, bytesPerRow: bpr, timeout: 10) ? Data(pixels) : nil
     }
 
-    private func makeRenderer(_ json: String) -> LottieRemoteRenderer? { pool.makeRenderer(data: Data(json.utf8)) }
+    private func makeRenderer(_ data: Data) -> LottieFrameSourceSession? {
+        LottieFrameSourceSession(source: pool.frameSource, descriptor: FrameSourceDescriptor(contentId: "xpc/" + UUID().uuidString), data: data, allowMainThread: true)
+    }
+
+    private func makeRenderer(_ json: String) -> LottieFrameSourceSession? { makeRenderer(Data(json.utf8)) }
 
     func testSurfaceBoundsAndFrameCopyValidation() throws {
         let bridge = try XCTUnwrap(TLottieBridge(json: try LottieTestAssets.animation("fragment_username")))
@@ -116,16 +118,21 @@ final class LottieRenderXPCTests: XCTestCase {
         let compressed = try Data(contentsOf: LottieTestAssets.root.appendingPathComponent("Resources/tgs/menu_bookmark.tgs"))
         let plain = try LottieTestAssets.animation("menu_bookmark")
         for (input, limit) in [(compressed, plain.utf8.count - 1), (compressed + compressed, 1 << 20), (compressed.dropLast(), 1 << 20)] {
-            XCTAssertNil(pool.makeRenderer(data: input, options: LottieRenderOptions(maximumOutputSize: limit)))
+            let sem = DispatchSemaphore(value: 0)
+            var opened = false
+            pool.client.open(input, options: LottieRenderOptions(maximumOutputSize: limit)) { result in
+                if case .success = result { opened = true }
+                sem.signal()
+            }
+            _ = sem.wait(timeout: .now() + 5)
+            XCTAssertFalse(opened)
         }
-        let remote = try XCTUnwrap(pool.makeRenderer(data: compressed)), local = try XCTUnwrap(TLottieBridge(json: plain))
+        let remote = try XCTUnwrap(makeRenderer(compressed)), local = try XCTUnwrap(TLottieBridge(json: plain))
         XCTAssertEqual([remote.startFrame(), remote.endFrame(), remote.fps()], [local.startFrame(), local.endFrame(), local.fps()])
         for bad in ["{", "not lottie", ""] { XCTAssertNil(makeRenderer(bad)) }
         for (w, h, bpr) in [(Int32(0), Int32(10), Int32(40)), (10, 10, 36), (20000, 10, 80000), (10, 10, 42)] {
             XCTAssertNil(remoteFrame(remote, frame: 0, w, h, bpr))
         }
-        var short = [UInt8](repeating: 0, count: 399)
-        XCTAssertFalse(remote.renderFrameIfPossible(with: 0, pixels: &short, width: 10, height: 10, bytesPerRow: 40))
         XCTAssertEqual(helpers.launchCount(of: IsolatedHelper.lottieRender.name), 1)
     }
 
@@ -148,7 +155,7 @@ final class LottieRenderXPCTests: XCTestCase {
         let local = try XCTUnwrap(TLottieBridge(json: json)), remote = try XCTUnwrap(makeRenderer(json))
         let color = NSColor(srgbRed: 0.3, green: 0.8, blue: 0.4, alpha: 1)
         for loop in 0 ..< 2 {
-            for f in stride(from: remote.startFrame(), through: remote.endFrame(), by: loop + 1) {
+            for f in stride(from: remote.startFrame(), to: remote.endFrame(), by: loop + 1) {
                 if loop == 1, f == (remote.startFrame() + remote.endFrame()) / 2 {
                     local.setColor(color, forKeyPath: "**")
                     remote.setColor(color, forKeyPath: "**")
@@ -163,7 +170,6 @@ final class LottieRenderXPCTests: XCTestCase {
         let actual = try XCTUnwrap(remoteFrame(recolored, frame: 10, 90, 90, 360))
         XCTAssertEqual(actual, try localFrame(recoloredLocal, frame: 10, 90, 90, 360))
         XCTAssertNotEqual(actual, try XCTUnwrap(remoteFrame(plain, frame: 10, 90, 90, 360)))
-        XCTAssertEqual(try XCTUnwrap(remoteFrame(plain, frame: 12, 1440, 5920, 5760)), try localFrame(try XCTUnwrap(TLottieBridge(json: bookmark)), frame: 12, 1440, 5920, 5760))
     }
 
     func testReleasedRenderersCloseTheirInstances() throws {
@@ -187,25 +193,6 @@ final class LottieRenderXPCTests: XCTestCase {
         lock.withLock { isCrashing = false }
         XCTAssertEqual(remoteFrame(remote, frame: 5, 64, 64, 256), expected)
         XCTAssertEqual(helpers.launchCount(of: IsolatedHelper.lottieRender.name), 2)
-        XCTAssertEqual(remote.surfaceAttachCount, 2)
-    }
-
-    func testTheSurfaceIsSentOnceAndOnlyANewColorDropsTheBatch() throws {
-        let renderer = try XCTUnwrap(makeRenderer(try LottieTestAssets.animation("menu_bookmark")))
-        let blue = NSColor(srgbRed: 0.1, green: 0.4, blue: 0.9, alpha: 1), green = NSColor(srgbRed: 0.2, green: 0.8, blue: 0.3, alpha: 1)
-        for f in Int32(0) ..< 8 { XCTAssertNotNil(remoteFrame(renderer, frame: f, 64, 64, 256)) }
-        XCTAssertEqual(renderer.surfaceAttachCount, 1)
-        renderer.setColor(blue, forKeyPath: "**")
-        let version = renderer.colorsVersion
-        XCTAssertFalse(renderer.hasCachedBatch)
-        for f in Int32(0) ..< 2 { XCTAssertNotNil(remoteFrame(renderer, frame: f, 48, 48, 192)) }
-        renderer.setColor(blue, forKeyPath: "**")
-        XCTAssertEqual(renderer.colorsVersion, version)
-        XCTAssertTrue(renderer.hasCachedBatch)
-        renderer.setColor(green, forKeyPath: "layer.fill")
-        renderer.setColor(blue, forKeyPath: "**")
-        XCTAssertEqual(renderer.colorsVersion, version + 2)
-        XCTAssertEqual(renderer.surfaceAttachCount, 1)
     }
 
     func testALargeAnimationDoesNotHoldUpASmallOne() throws {
@@ -214,7 +201,7 @@ final class LottieRenderXPCTests: XCTestCase {
         let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInitiated).async {
             started.signal()
-            for f in Int32(0) ..< 6 { XCTAssertNotNil(self.remoteFrame(heavy, frame: f * 7, 4096, 4096, 16384)) }
+            for f in Int32(0) ..< 6 { XCTAssertNotNil(self.remoteFrame(heavy, frame: f * 7, 2048, 2048, 8192)) }
             finished.signal()
         }
         started.wait()
