@@ -69,15 +69,12 @@ extension ChatController {
 
             let process:()->Void = { [weak self] in
                 if let message = message {
-                    let refused = RefusedEdits.shared.take(message.id, account: context.peerId)
-                    if refused != nil { RefusedEdits.shared.forget(message.id, in: context.account.postbox) }
                     self?.chatInteraction.update {
                         $0.updatedInterfaceState { current in
-                            var state = current.withEditMessage(message)
+                            var state = RefusedEdits.shared.take(message.id, account: context.peerId)?.reopened(in: current) ?? current.withEditMessage(message)
                             if let suggested = message.suggestPostAttribute {
                                 state = state.withUpdatedSuggestPost(.init(amount: suggested.amount, date: suggested.timestamp, mode: message.effectivelyIncoming(context.peerId) ? .suggest(message.id) : .edit(message.id)))
                             }
-                            if let refused { state = refused.reopened(in: state) }
                             if context.isPremium || context.peerId == peerId { return state }
                             return state.updatedEditState { $0.map { $0.withUpdated(state: $0.inputState.withoutAnimatedEmoji) } }
                         }
