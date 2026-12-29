@@ -1,5 +1,4 @@
 import Foundation
-import LoomCore
 import ImageDecodeXPC
 import PlatformServices
 import SwiftSignalKit
