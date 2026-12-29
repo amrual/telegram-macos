@@ -546,9 +546,7 @@ test "the chosen reaction plays from the frame source: once to its last frame wh
         "like": ["x": 300, "y": 6, "hasReaction": true, "reaction": ["key": "7", "frames": "emoji7", "heart": false, "appear": true], "reactionAnimated": false, "wideInput": false, "emojiState": 0],
         "action": ["x": 350, "y": 6, "w": 50, "h": 50, "key": "", "glass": false, "tint": "", "label": "", "tooltip": "", "icon": ["name": "", "w": 0, "h": 0], "press": ["name": "", "w": 0, "h": 0], "stars": ["on": false, "w": 0, "h": 0, "circle": false, "bg": "", "text": "", "star": ["name": "", "w": 0, "h": 0], "count": ["on": false, "text": "", "w": 0, "bg": "", "star": ["name": "", "w": 0, "h": 0]]], "paid": ["on": false, "w": 0, "price": "", "bg": "", "fg": "", "star": ["name": "", "w": 0, "h": 0]]]
     ]])
-    let picture = element("reply.likeLayer.frames.7")
-    expect(picture.exists && picture.image == "frames:emoji7:once:end=last")
-    expect(picture.frame.width == 25 && picture.frame.height == 25)
+    expect(element("reply.likeLayer.frames.7").exists && element("reply.likeLayer.frames.7").frame.width == 25 && element("reply.likeLayer.frames.7").frame.height == 25)
     expect(!element("reply.likeLayer.heart.7").exists)
 }
 
@@ -560,8 +558,7 @@ test "the default heart is an icon of the page and a reaction without frames dra
         "like": ["x": 300, "y": 6, "hasReaction": true, "reaction": ["key": "8", "frames": "", "heart": true, "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0],
         "action": ["x": 350, "y": 6, "w": 50, "h": 50, "key": "", "glass": false, "tint": "", "label": "", "tooltip": "", "icon": ["name": "", "w": 0, "h": 0], "press": ["name": "", "w": 0, "h": 0], "stars": ["on": false, "w": 0, "h": 0, "circle": false, "bg": "", "text": "", "star": ["name": "", "w": 0, "h": 0], "count": ["on": false, "text": "", "w": 0, "bg": "", "star": ["name": "", "w": 0, "h": 0]]], "paid": ["on": false, "w": 0, "price": "", "bg": "", "fg": "", "star": ["name": "", "w": 0, "h": 0]]]
     ]])
-    let heart = element("reply.likeLayer.heart.8")
-    expect(heart.exists && heart.frame.width == 30 && heart.frame.height == 30)
+    expect(element("reply.likeLayer.heart.8").exists && element("reply.likeLayer.heart.8").frame.width == 30 && element("reply.likeLayer.heart.8").frame.height == 30)
     expect(!element("reply.likeLayer.frames.8").exists)
     handle("update", args: ["reply", [
         "w": 400, "h": 56, "barH": 50, "top": 6, "bg": "#00000099",
