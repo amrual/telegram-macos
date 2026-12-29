@@ -50,21 +50,20 @@ public enum TransferUniqueGiftHeader {
         case .resetTheme: kind = "resetTheme"
         case let .onchainConfirmation(text): kind = "onchain"; title = text
         }
+        let frames = EmojiFrames.register(file: gift.file, context: context)
         let header: Value = [
             "kind": .string(kind), "title": title.map(Value.string) ?? .null, "gift": gift.loomRecord,
             "peerId": toPeer.map { .string(String($0.id.toInt64())) } ?? .null, "isSelf": .bool(toPeer?.id == context.peerId),
             "peerTitle": toPeer.map { .string($0._asPeer().displayTitle) } ?? .null, "close": .bool(close != nil),
             "restricted": .bool(StarGift.UniqueGift.resaleOnlyForStars), "tonOnly": .bool(tonOnly),
-            "currency": buyForSelected == .stars ? "stars" : "ton", "glass": .bool(Platform.current.glass.enabled), "dark": .bool(theme.colors.isDark)
+            "currency": buyForSelected == .stars ? "stars" : "ton", "glass": .bool(Platform.current.glass.enabled), "dark": .bool(theme.colors.isDark),
+            "frames": .string(frames?.source(context.autoplayMedia.loopAnimatedStickers ? .loop : .onceEnd) ?? "")
         ]
         return ModalAlertData.LoomRegion(
             source: .bundled(id: transferType == .sell ? "stars.gift.sell_confirmation_header" : "stars.gift.transfer.header", bundle: .module),
             state: ["header": header], account: context, images: avatars,
-            layers: { [account = context.account, file = gift.file, loops = context.autoplayMedia.loopAnimatedStickers] element in
-                guard let file, element.style.image == LoomStickerFiles.name(file) else { return nil }
-                return GiftStickerHost(account: account, file: file, playPolicy: loops ? .loop : .onceEnd)
-            },
             onEvent: { event, arguments in
+                _ = frames
                 switch event {
                 case "close":
                     close?()

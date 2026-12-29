@@ -167,7 +167,7 @@ func rawTransferArtwork(h) {
     let ribbon = !large ? [] : (g.backdrop == nil ? giftRibbonInks("blue", ["dark": h.dark]) : giftCollectibleRibbon(g.backdrop.edge, nil))
     return [...h,
         "label": g.name + " #" + str(g.number) + suffix,
-        "backdrop": giftBackdrop(g.backdrop, size / 2, radius), "sticker": g.sticker ?? "",
+        "backdrop": giftBackdrop(g.backdrop, size / 2, radius), "sticker": (h.frames ?? "") == "" ? (g.sticker ?? "") : h.frames,
         "artwork": size, "stickerSize": large ? 100 : 50, "radius": radius,
         "giftOnly": large, "bold": large, "height": 60 + size, "rowHeight": size + 10, "rowWidth": large ? size : 165,
         "ribbon": large, "ribbonColors": ribbon, "ribbonGlass": h.glass, "ribbonText": large ? "#" + str(g.number) : ""
