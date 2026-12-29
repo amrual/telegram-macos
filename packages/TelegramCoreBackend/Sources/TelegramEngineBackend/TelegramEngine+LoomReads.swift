@@ -4,6 +4,12 @@ import SwiftSignalKit
 import TelegramCore
 
 public typealias EngineItem = TelegramEngine.EngineData.Item
+public let loomReadFolderCounts = folderCounts(Transaction.getChatCountMatchingPredicate)
+private func folderCounts<Predicate>(_ count: @escaping (Transaction) -> (Predicate) -> Int) -> (TelegramEngine, [ChatListFilter], @escaping (ChatListFilter?) -> Predicate?) -> Signal<[(ChatListFilter, Int)], NoError> {
+    { engine, filters, predicate in engine.account.postbox.transaction { transaction in
+        filters.map { ($0, predicate($0).map(count(transaction)) ?? 0) }
+    } }
+}
 public func loomCopyStoredFile(atPath path: String, toPath destination: String) throws { try MediaBoxContent.copyItem(atPath: path, toPath: destination) }
 public func loomReadStoredFileSize(_ path: String) -> Int64? { fileSize(path) }
 func loomMessageCounterStartId(after cursorId: MessageId.Id?) -> MessageId.Id? {
