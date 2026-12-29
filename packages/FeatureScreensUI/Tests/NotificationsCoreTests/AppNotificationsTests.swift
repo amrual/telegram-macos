@@ -56,9 +56,7 @@ final class AppNotificationsTests: XCTestCase {
         follow([offline.account])
         offline.account.shouldBeServiceTaskMaster.set(.single(.always))
         offline.account.resetStateManagement()
-        var isInStep = false
-        _ = (offline.account.stateManager.isUpdating |> filter { !$0 } |> take(1) |> deliverOnMainQueue).start(completed: { isInStep = true })
-        wait("the first difference") { isInStep }
+        finish(offline.account.stateManager.isUpdating |> filter { !$0 } |> take(1), "the first difference")
     }
 
     override func tearDown() {
@@ -80,10 +78,11 @@ final class AppNotificationsTests: XCTestCase {
         XCTAssertTrue(done(), what, line: line)
     }
 
-    private func change(_ update: @escaping (Transaction) -> Void) {
+    private func change(_ update: @escaping (Transaction) -> Void) { finish(offline.account.postbox.transaction(update), "change") }
+    private func finish<T>(_ signal: Signal<T, NoError>, _ what: String, line: UInt = #line) {
         var done = false
-        _ = (offline.account.postbox.transaction(update) |> deliverOnMainQueue).start(completed: { done = true })
-        wait("change") { done }
+        _ = (signal |> deliverOnMainQueue).start(completed: { done = true })
+        wait(what, line: line) { done }
     }
 
     private func shown(_ count: Int = 1, line: UInt = #line) -> [PlatformNotificationRequest] {
@@ -229,9 +228,7 @@ final class AppNotificationsTests: XCTestCase {
         }
         change { [bob] in $0.applyIncomingReadMaxId(EngineMessage.Id(peerId: bob.id, namespace: Namespaces.Message.Cloud, id: 2)) }
         server.delete([4])
-        var isSaved = false
-        _ = (updateInAppNotificationSettingsInteractively(accountManager: offline.manager) { $0.with(\.displayPreviews, false) } |> deliverOnMainQueue).start(completed: { isSaved = true })
-        wait("the setting") { isSaved }
+        finish(updateInAppNotificationSettingsInteractively(accountManager: offline.manager) { $0.with(\.displayPreviews, false) }, "the setting")
         XCTAssertEqual(shown(2).map { [$0.title, $0.body] }, [["Ann", "New message"], ["Bob", "New message"]])
     }
 
@@ -333,12 +330,10 @@ final class AppNotificationsTests: XCTestCase {
     }
 
     private func seedTopics(_ peer: EnginePeer.Id, _ counts: [(Int64, Int32)]) {
-        change { transaction in
-            for (threadId, unread) in counts {
-                let data = MessageHistoryThreadData(creationDate: 0, isOwnedByMe: false, author: peer, info: .init(title: "Topic", icon: nil, iconColor: 0), incomingUnreadCount: unread, isMarkedUnread: false, maxIncomingReadId: 10, maxKnownMessageId: 13, maxOutgoingReadId: 0, isClosed: false, isHidden: false, notificationSettings: .defaultSettings, isMessageFeeRemoved: false)
-                transaction.setMessageHistoryThreadInfo(peerId: peer, threadId: threadId, info: CodableEntry(data).map { StoredMessageHistoryThreadInfo(data: $0, summary: .init(totalUnreadCount: unread, isMarkedUnread: false, mutedUntil: nil, maxOutgoingReadId: 0)) })
-            }
-        }
+        change { transaction in counts.forEach { threadId, unread in
+            let data = MessageHistoryThreadData(creationDate: 0, isOwnedByMe: false, author: peer, info: .init(title: "Topic", icon: nil, iconColor: 0), incomingUnreadCount: unread, isMarkedUnread: false, maxIncomingReadId: 10, maxKnownMessageId: 13, maxOutgoingReadId: 0, isClosed: false, isHidden: false, notificationSettings: .defaultSettings, isMessageFeeRemoved: false)
+            transaction.setMessageHistoryThreadInfo(peerId: peer, threadId: threadId, info: CodableEntry(data).map { StoredMessageHistoryThreadInfo(data: $0, summary: .init(totalUnreadCount: unread, isMarkedUnread: false, mutedUntil: nil, maxOutgoingReadId: 0)) })
+        } }
     }
 
     func testMarkAsReadReadsOnlyWhatTheNotificationShowed() {
