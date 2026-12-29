@@ -1,59 +1,34 @@
 import InputDataUI
 import FoundationUtils
 import TelegramCore
-import TelegramMediaResources
 import FeatureNavigation
 import TelegramContext
 import InlineStickerLayer
+import PlatformServices
 import TelegramMedia
-import TelegramTheme
 import LoomCore
 import LoomUI
 
-final class StoryInputReactionLayer: LoomSlotArtwork {
+final class StoryInputReactionPicture {
     let reaction: MessageReaction.Reaction
-    let serial: Int
-    let appear: Bool
-    private let sticker: InlineStickerItemLayer
+    let value: Value
+    private let frames: FrameSourceRegistration?
 
     init?(_ reaction: MessageReaction.Reaction, serial: Int, state: StoryInteraction.State, context: any AccountContextProtocol, appear: Bool) {
-        guard let sticker = Self.makeSticker(reaction, state: state, context: context, appear: appear) else { return nil }
-        self.reaction = reaction
-        self.serial = serial
-        self.appear = appear
-        self.sticker = sticker
-        super.init(playsMedia: false)
-        layer.masksToBounds = false
-        layer.addSublayer(sticker)
-        sticker.isPlayable = appear
-    }
-
-    var media: String { "storyInput:reaction:\(serial)" }
-
-    var value: Value {
-        .record(["key": .string("\(serial)"), "media": .string(media), "appear": .bool(appear)])
-    }
-
-    override func arrangeSlot(_ slot: any LoomMediaSlot, size: CGSize, scale: CGFloat, theme: LoomTheme) {
-        let side = sticker.frame.size
-        sticker.frame = CGRect(x: round((size.width - side.width) / 2), y: round((size.height - side.height) / 2), width: side.width, height: side.height)
-    }
-
-    private static func makeSticker(_ reaction: MessageReaction.Reaction, state: StoryInteraction.State, context: any AccountContextProtocol, appear: Bool) -> InlineStickerItemLayer? {
-        let size = NSMakeSize(25, 25)
+        let heart = reaction == .defaultStoryLike
         switch reaction {
         case let .custom(fileId):
-            return InlineStickerItemLayer(account: context.account, inlinePacksContext: context.inlinePacksContext, emoji: .init(fileId: fileId, file: nil, emoji: ""), size: size, playPolicy: .onceEnd)
+            frames = StoryFrames.register(emoji: fileId, context: context)
+        case .builtin where heart:
+            frames = nil
         case .builtin:
-            if reaction == .defaultStoryLike {
-                let file = TelegramMediaFile(fileId: .init(namespace: 0, id: 0), partialReference: nil, resource: LocalBundleResource(name: "Icon_StoryLike_Holder", ext: "", color: darkAppearance.colors.redUI), previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "bundle/jpeg", size: nil, attributes: [], alternativeRepresentations: [])
-                return InlineStickerItemLayer(account: context.account, file: file, size: NSMakeSize(30, 30), playPolicy: .onceEnd, textColor: .init(0xffffff))
-            }
             guard let animation = state.reactions?.reactions.first(where: { $0.value == reaction }) else { return nil }
-            return InlineStickerItemLayer(account: context.account, file: appear ? animation.activateAnimation._parse() : animation.selectAnimation._parse(), size: size, playPolicy: .onceEnd)
+            frames = StoryFrames.register((appear ? animation.activateAnimation : animation.selectAnimation)._parse(), context: context)
         case .stars:
             return nil
         }
+        self.reaction = reaction
+        value = .record(["key": .string("\(serial)"), "frames": .string(frames?.key ?? ""), "heart": .bool(heart), "appear": .bool(appear)])
     }
 }
 

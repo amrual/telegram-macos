@@ -30,7 +30,7 @@ final class StoryInputBar {
     private var seenAvatars: (any LoomPeerAvatarSource)?
     private var seenPeerIds: [EnginePeer.Id] = []
     private var viewerPeers: [EnginePeer] = []
-    private var reaction: StoryInputReactionLayer?
+    private var reaction: StoryInputReactionPicture?
     private var reactionSerial = 0
     private(set) var reactionAnimated = false
     private var composer: StoryInputComposer?
@@ -66,10 +66,6 @@ final class StoryInputBar {
             images: source,
             media: { [weak self] element, _ in
                 self?.nativeControl(for: element.style.image)
-            },
-            layers: { [weak self] element in
-                guard let reaction = self?.reaction, element.style.image == reaction.media else { return nil }
-                return reaction
             }
         ) else {
             return nil
@@ -351,7 +347,7 @@ final class StoryInputBar {
     private func setReaction(_ value: MessageReaction.Reaction, state: StoryInteraction.State, appear: Bool, animated: Bool) {
         guard let arguments else { return }
         reactionSerial += 1
-        reaction = StoryInputReactionLayer(value, serial: reactionSerial, state: state, context: arguments.context, appear: appear)
+        reaction = StoryInputReactionPicture(value, serial: reactionSerial, state: state, context: arguments.context, appear: appear)
         reactionAnimated = animated
     }
 

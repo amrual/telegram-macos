@@ -496,10 +496,10 @@ test "Seen avatars keep the legacy strip width and overlap by 14 points" {
 }
 
 test "channel reaction is a keyed slot whose replaced and cleared copies leave over 0.2 s" {
-    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "1", "media": "storyInput:reaction:1", "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "1", "frames": "fs_1", "heart": false, "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
     expect(element("channel.likeLayer.1").exists)
     expect(state("likeLeaving") == [])
-    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "2", "media": "storyInput:reaction:2", "appear": true], "reactionAnimated": true, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "2", "frames": "fs_2", "heart": false, "appear": true], "reactionAnimated": true, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
     expect(element("channel.likeLayer.1").exists && element("channel.likeLayer.2").exists)
     expect(state("likeLeaving")[0].exit == "shrink")
     advance(250)
@@ -511,11 +511,24 @@ test "channel reaction is a keyed slot whose replaced and cleared copies leave o
 }
 
 test "a reaction changed without animation leaves at once" {
-    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "3", "media": "storyInput:reaction:3", "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
-    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "4", "media": "storyInput:reaction:4", "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "3", "frames": "fs_3", "heart": false, "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "4", "frames": "fs_4", "heart": false, "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
     expect(!element("channel.likeLayer.3").exists && element("channel.likeLayer.4").exists)
     handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": false, "reaction": nil, "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
     expect(!element("channel.likeLayer.4").exists && state("likeLeaving") == [])
+}
+
+test "a chosen reaction is a frames picture that plays once, a kept one stands still, the heart is an icon" {
+    expect(storyInputReactionFrames(["frames": "fs_7", "appear": true]) == "frames:fs_7:once")
+    expect(storyInputReactionFrames(["frames": "fs_7", "appear": false]) == "frames:fs_7:still")
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "7", "frames": "fs_7", "heart": false, "appear": true], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    expect(element("channel.likeLayer.frames.7").exists && !element("channel.likeLayer.heart.7").exists)
+    expect(element("channel.likeLayer.frames.7").frame.width == 25 && element("channel.likeLayer.frames.7").frame.height == 25)
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "8", "frames": "", "heart": true, "appear": true], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    expect(element("channel.likeLayer.heart.8").exists && !element("channel.likeLayer.frames.8").exists)
+    expect(element("channel.likeLayer.heart.8").frame.width == 30)
+    handle("update", args: ["channel", ["hasStory": true, "seenCount": 5, "reactedCount": 1, "forwardCount": 0, "sharable": false, "hasOwnReaction": true, "hasReaction": true, "reaction": ["key": "9", "frames": "", "heart": false, "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0, "viewsIcon": ["name": "", "w": 16, "h": 16], "share": ["name": "", "w": 16, "h": 16], "repost": ["name": "", "w": 16, "h": 16]]])
+    expect(element("channel.likeLayer.9").exists && !element("channel.likeLayer.frames.9").exists && !element("channel.likeLayer.heart.9").exists)
 }
 
 test "reply reaction sits in the like button and hides the like glyph" {
@@ -523,7 +536,7 @@ test "reply reaction sits in the like button and hides the like glyph" {
         "w": 400, "h": 56, "barH": 50, "top": 6, "bg": "#00000099",
         "attach": ["x": 0, "y": 6, "icon": ["name": "", "w": 0, "h": 0], "press": ["name": "", "w": 0, "h": 0]],
         "field": ["x": 50, "y": 6, "w": 250, "h": 50],
-        "like": ["x": 300, "y": 6, "hasReaction": true, "reaction": ["key": "5", "media": "storyInput:reaction:5", "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0],
+        "like": ["x": 300, "y": 6, "hasReaction": true, "reaction": ["key": "5", "frames": "fs_5", "heart": false, "appear": false], "reactionAnimated": false, "wideInput": false, "emojiState": 0],
         "action": ["x": 350, "y": 6, "w": 50, "h": 50, "key": "", "glass": false, "tint": "", "label": "", "tooltip": "", "icon": ["name": "", "w": 0, "h": 0], "press": ["name": "", "w": 0, "h": 0], "stars": ["on": false, "w": 0, "h": 0, "circle": false, "bg": "", "text": "", "star": ["name": "", "w": 0, "h": 0], "count": ["on": false, "text": "", "w": 0, "bg": "", "star": ["name": "", "w": 0, "h": 0]]], "paid": ["on": false, "w": 0, "price": "", "bg": "", "fg": "", "star": ["name": "", "w": 0, "h": 0]]]
     ]])
     expect(element("reply.likeLayer.5").exists)
