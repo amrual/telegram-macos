@@ -98,7 +98,7 @@ func giftCenter(g, catalog, pattern, height, price, alternate) {
     let y = g.market && price != nil ? max(0, (top - 80) / 2) : (price != nil || alternate != nil ? 5 : (height - 80) / 2)
     return catalog ? 59 : floor(y * g.scale) / g.scale + 40 - (pattern ? 0 : 1)
 }
-func giftStickerSource(key, mode) = (key ?? "") == "" ? "" : "frames:" + key + (mode == "once" ? ":once" : ":still") + ":rate=30"
+func giftStickerSource(key, mode) = (key ?? "") == "" ? "" : "frames:" + key + (mode == "once" ? ":once" : mode == "loop" ? ":loop" : ":still") + ":rate=30"
 func giftCardHeight(g) = g.asset == nil ? g.height : (g.preview ? 130 : g.payment || (g.market && !g.bare && g.onchain && g.nanotons != nil) ? 160 : g.transfer || g.stars != nil || (g.market && !g.bare && g.resellStars != nil) ? 135 : 130)
 func giftCard(g, catalog, listing, center) {
     let backdrop = g.backdropKey != nil
@@ -168,7 +168,7 @@ func rawTransferArtwork(h) {
     let ribbon = !large ? [] : (g.backdrop == nil ? giftRibbonInks("blue", ["dark": h.dark]) : giftCollectibleRibbon(g.backdrop.edge, nil))
     return [...h,
         "label": g.name + " #" + str(g.number) + suffix,
-        "backdrop": giftBackdrop(g.backdrop, size / 2, radius), "sticker": g.sticker ?? "",
+        "backdrop": giftBackdrop(g.backdrop, size / 2, radius), "sticker": (h.frames ?? "") == "" ? (g.sticker ?? "") : giftStickerSource(h.frames, h.loops ? "loop" : "once"),
         "artwork": size, "stickerSize": large ? 100 : 50, "radius": radius,
         "giftOnly": large, "bold": large, "height": 60 + size, "rowHeight": size + 10, "rowWidth": large ? size : 165,
         "ribbon": large, "ribbonColors": ribbon, "ribbonGlass": h.glass, "ribbonText": large ? "#" + str(g.number) : ""

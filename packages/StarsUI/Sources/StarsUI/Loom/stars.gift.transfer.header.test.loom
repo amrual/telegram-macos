@@ -116,3 +116,10 @@ test "empty peer title" {
     expect(!element("buy.stars").exists)
     expect(!element("header.onlyTon").exists)
 }
+
+test "the gift plays from the frame source when the header brings its key" {
+    expect(headerPresentation(["kind": "transfer", "gift": ["name": "Desk Calendar", "number": 234, "sticker": "sticker:7"], "frames": "k", "loops": true, "currency": "stars"]).sticker == "frames:k:loop:rate=30")
+    expect(headerPresentation(["kind": "transfer", "gift": ["name": "Desk Calendar", "number": 234, "sticker": "sticker:7"], "frames": "k", "loops": false, "currency": "stars"]).sticker == "frames:k:once:rate=30")
+    expect(headerPresentation(["kind": "transfer", "gift": ["name": "Desk Calendar", "number": 234, "sticker": "sticker:7"], "frames": "", "currency": "stars"]).sticker == "sticker:7")
+    expect(headerPresentation(["kind": "transfer", "gift": ["name": "Desk Calendar", "number": 234, "sticker": "sticker:7"], "currency": "stars"]).sticker == "sticker:7")
+}
