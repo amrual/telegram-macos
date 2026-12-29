@@ -2,7 +2,6 @@ import ChatHistoryModel
 import ChatModeTypes
 import ImageDecodeXPC
 import PlatformServices
-import Postbox
 import SwiftSignalKit
 import TelegramCore
 import TelegramMediaImages
@@ -17,13 +16,13 @@ extension ChatHistoryMediaModeTests {
         addTeardownBlock { setMimeTypesFileURL(nil) }
     }
 
-    private func sent(_ name: String, isFile: Bool = false, isCollage: Bool = false) throws -> Media {
+    private func sent(_ name: String, isFile: Bool = false, isCollage: Bool = false) throws -> EngineRawMedia {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let path = folder.appendingPathComponent(name).path
         try Data("film".utf8).write(to: URL(fileURLWithPath: path))
-        var sent: Media?
+        var sent: EngineRawMedia?
         let finished = expectation(description: name), account = try sharedCardAccount().account
         let sending = Sender.generateMedia(for: MediaSenderContainer(path: path, isFile: isFile), account: account, isSecretRelated: false, isCollage: isCollage).start(next: { sent = $0.0 }, completed: {
             if name == "a.webp" { XCTAssertEqual(takeSenderOptions(for: [URL(fileURLWithPath: path)]), [.media]) }
@@ -68,7 +67,7 @@ extension ChatHistoryMediaModeTests {
 
     func testAReceivedQuickTimeOrAviFileIsAFilm() {
         for type in ["video/quicktime", "video/x-msvideo", "video/m4v", "video/mp4"] {
-            let file = TelegramMediaFile(fileId: MediaId(namespace: Namespaces.Media.CloudFile, id: 1), partialReference: nil, resource: LocalFileMediaResource(fileId: 1),
+            let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: 1), partialReference: nil, resource: LocalFileMediaResource(fileId: 1),
                                          previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: type, size: nil, attributes: [], alternativeRepresentations: [])
             XCTAssertTrue(file.isVideoFile, type)
         }
