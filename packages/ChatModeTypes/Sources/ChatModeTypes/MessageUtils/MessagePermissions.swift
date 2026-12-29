@@ -1,11 +1,10 @@
 import TelegramCore
-import Postbox
 import TelegramContext
 import TelegramUtils
 import ChatPermissions
 import TelegramTheme
 
-public func canDeleteMessage(_ message:Message, account:Account, chatLocation: ChatLocation, mode: ChatMode) -> Bool {
+public func canDeleteMessage(_ message:EngineRawMessage, account:Account, chatLocation: ChatLocation, mode: ChatMode) -> Bool {
 
     if case .searchHashtag = mode.customChatContents?.kind {
         return false
@@ -27,7 +26,7 @@ public func canDeleteMessage(_ message:Message, account:Account, chatLocation: C
     return canDelete(message, accountPeerId: account.peerId)
 }
 
-public func canForwardMessage(_ sourceMessage: Message, chatInteraction: any MessagePermissionSource) -> Bool {
+public func canForwardMessage(_ sourceMessage: EngineRawMessage, chatInteraction: any MessagePermissionSource) -> Bool {
     let message = messageForForwarding(sourceMessage)
 
     if let attribute = message.attributes.first(where: { $0 is EphemeralMessageAttribute }) as? EphemeralMessageAttribute, attribute.isForwardingDisabled {
@@ -85,7 +84,7 @@ public func canForwardMessage(_ sourceMessage: Message, chatInteraction: any Mes
     return true
 }
 
-public func canReplyMessage(_ message: Message, peerId: PeerId, chatLocation: ChatLocation, mode: ChatMode, threadData: MessageHistoryThreadData? = nil) -> Bool {
+public func canReplyMessage(_ message: EngineRawMessage, peerId: EnginePeer.Id, chatLocation: ChatLocation, mode: ChatMode, threadData: EngineMessageHistoryThreadData? = nil) -> Bool {
     if let peer = coreMessageMainPeer(message) {
         if message.isScheduledMessage {
             return false
@@ -133,7 +132,7 @@ public func canReplyMessage(_ message: Message, peerId: PeerId, chatLocation: Ch
     return false
 }
 
-public func canEditMessage(_ message:Message, chatInteraction: any MessagePermissionSource, context: any AccountContextProtocol, ignorePoll: Bool = false) -> Bool {
+public func canEditMessage(_ message:EngineRawMessage, chatInteraction: any MessagePermissionSource, context: any AccountContextProtocol, ignorePoll: Bool = false) -> Bool {
     
     
     if case .searchHashtag = chatInteraction.permissionMode.customChatContents?.kind {
@@ -158,16 +157,16 @@ public func canEditMessage(_ message:Message, chatInteraction: any MessagePermis
                           timestamp: context.account.network.getApproximateRemoteTimestamp(), interval: context.limitConfiguration.maxMessageEditingInterval, ignorePoll: ignorePoll)
 }
 
-private func isAnimatedEmoji(_ media: Media) -> Bool {
+private func isAnimatedEmoji(_ media: EngineRawMedia) -> Bool {
     (media as? TelegramMediaFile)?.isEmojiAnimatedSticker == true
 }
 
-public func canFactCheck(_ message: Message) -> Bool {
+public func canFactCheck(_ message: EngineRawMessage) -> Bool {
     guard let media = message.anyMedia else { return true }
     return !hasFixedContent(media, isAnimatedEmoji: isAnimatedEmoji(media)) && !(media is TelegramMediaPoll) && !isAnimatedEmoji(media)
 }
 
-public func canReportMessage(_ message: Message, _ context: any AccountContextProtocol) -> Bool {
+public func canReportMessage(_ message: EngineRawMessage, _ context: any AccountContextProtocol) -> Bool {
     if message.isScheduledMessage || message.flags.contains(.Failed) || message.flags.contains(.Sending) {
         return false
     }

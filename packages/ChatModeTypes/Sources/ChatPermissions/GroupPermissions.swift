@@ -1,4 +1,3 @@
-import Postbox
 import TelegramCore
 import LocalizedDateFormatting
 import RepliesPeerIds
@@ -30,12 +29,12 @@ public extension TelegramChannel {
         return flags.intersection(sendingRightsFlags) != sendingRightsFlags
     }
 
-    func canWrite(in topic: MessageHistoryThreadData) -> Bool {
+    func canWrite(in topic: EngineMessageHistoryThreadData) -> Bool {
         return !topic.isClosed || topic.isOwnedByMe || hasPermission(.manageTopics)
     }
 }
 
-public func sendingRights(for media: Media?) -> [TelegramChatBannedRightsFlags] {
+public func sendingRights(for media: EngineRawMedia?) -> [TelegramChatBannedRightsFlags] {
     switch media {
     case nil, is TelegramMediaWebpage, is TelegramMediaContact, is TelegramMediaMap, is TelegramMediaInvoice, is TelegramMediaGiveaway, is TelegramMediaGiveawayResults:
         return [.banSendText]
@@ -65,19 +64,19 @@ private func sendingRight(for file: TelegramMediaFile) -> TelegramChatBannedRigh
     return file.isVideo ? .banSendVideos : .banSendFiles
 }
 
-public func sendingRights(for message: Message) -> [TelegramChatBannedRightsFlags] {
+public func sendingRights(for message: EngineRawMessage) -> [TelegramChatBannedRightsFlags] {
     return (message.attributes.contains { $0 is InlineBotMessageAttribute } ? [.banSendInline] : []) + sendingRights(for: message.media.first)
 }
 
-public func checkForwardPermission(_ message: Message, for peer: Peer?, cachedData: CachedPeerData? = nil) -> String? {
+public func checkForwardPermission(_ message: EngineRawMessage, for peer: EngineRawPeer?, cachedData: EngineCachedPeerData? = nil) -> String? {
     return permissionText(from: peer, forAll: sendingRights(for: message), cachedData: cachedData)
 }
 
-public func permissionText(from peer: Peer?, forAll rights: [TelegramChatBannedRightsFlags], cachedData: CachedPeerData? = nil) -> String? {
+public func permissionText(from peer: EngineRawPeer?, forAll rights: [TelegramChatBannedRightsFlags], cachedData: EngineCachedPeerData? = nil) -> String? {
     return rights.lazy.compactMap { permissionText(from: peer, for: $0, cachedData: cachedData) }.first
 }
 
-public func permissionText(from peer: Peer?, for flags: TelegramChatBannedRightsFlags, cachedData: CachedPeerData? = nil) -> String? {
+public func permissionText(from peer: EngineRawPeer?, for flags: TelegramChatBannedRightsFlags, cachedData: EngineCachedPeerData? = nil) -> String? {
     guard let (untilDate, personal) = bannedPermission(from: peer, for: flags, cachedData: cachedData) else { return nil }
     func text(_ until: (String) -> String, _ forever: @autoclosure () -> String, _ standard: @autoclosure () -> String) -> String {
         guard personal else { return standard() }
@@ -114,16 +113,16 @@ public func permissionText(from peer: Peer?, for flags: TelegramChatBannedRights
     }
 }
 
-public extension Peer {
-    func canSendMessage(_ isThreadMode: Bool = false, media: Media? = nil, threadData: MessageHistoryThreadData? = nil, cachedData: CachedPeerData? = nil) -> Bool {
+public extension EngineRawPeer {
+    func canSendMessage(_ isThreadMode: Bool = false, media: EngineRawMedia? = nil, threadData: EngineMessageHistoryThreadData? = nil, cachedData: EngineCachedPeerData? = nil) -> Bool {
         return canSend(sendingRights(for: media), isThreadMode: isThreadMode, threadData: threadData, cachedData: cachedData)
     }
 
-    func canSendAnyMessage(threadData: MessageHistoryThreadData? = nil) -> Bool {
+    func canSendAnyMessage(threadData: EngineMessageHistoryThreadData? = nil) -> Bool {
         return canSend([], threadData: threadData)
     }
 
-    func accepts(_ message: Message, isThreadMode: Bool = false, threadData: MessageHistoryThreadData? = nil) -> Bool {
+    func accepts(_ message: EngineRawMessage, isThreadMode: Bool = false, threadData: EngineMessageHistoryThreadData? = nil) -> Bool {
         if let channel = self as? TelegramChannel {
             let media = message.media.first, isMonoforum = channel.flags.contains(.isMonoforum)
             if case .broadcast = channel.info, media is TelegramMediaTodo { return false }
@@ -132,7 +131,7 @@ public extension Peer {
         return canSend(sendingRights(for: message), isThreadMode: isThreadMode, threadData: threadData)
     }
 
-    private func canSend(_ rights: [TelegramChatBannedRightsFlags], isThreadMode: Bool = false, threadData: MessageHistoryThreadData? = nil, cachedData: CachedPeerData? = nil) -> Bool {
+    private func canSend(_ rights: [TelegramChatBannedRightsFlags], isThreadMode: Bool = false, threadData: EngineMessageHistoryThreadData? = nil, cachedData: EngineCachedPeerData? = nil) -> Bool {
         guard self.id != RepliesPeerIds.current, self.id != RepliesPeerIds.verificationCodes else { return false }
         let isAllowed = rights.allSatisfy { bannedPermission(from: self, for: $0, cachedData: cachedData) == nil }
         if let channel = self as? TelegramChannel {
@@ -150,7 +149,7 @@ public extension Peer {
         return true
     }
 
-    func textSendingRights(cachedData: CachedPeerData?, isPremiumRequired: Bool) -> TextSendingRights {
+    func textSendingRights(cachedData: EngineCachedPeerData?, isPremiumRequired: Bool) -> TextSendingRights {
         let ignoreDefault = canBypassChatRestrictions(cachedData)
         if let channel = self as? TelegramChannel, case .group = channel.info, channel.participationStatus == .member {
             if channel.flags.contains(.isGigagroup), channel.adminRights == nil, !channel.flags.contains(.isCreator) {
