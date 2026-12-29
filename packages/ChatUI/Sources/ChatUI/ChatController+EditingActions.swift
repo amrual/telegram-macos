@@ -56,10 +56,8 @@ extension ChatController {
         }
 
         chatInteraction.beginEditingMessage = { [weak self] original in
-            let message = original.map { message in
-                guard let queued = message.attributes.first(where: { $0 is ChatQueuedMessageAttribute }) as? ChatQueuedMessageAttribute else { return message }
-                return message.withUpdatedText(queued.caption)
-            }
+            let queued = original?.attributes.first { $0 is ChatQueuedMessageAttribute } as? ChatQueuedMessageAttribute
+            let message = queued.flatMap { original?.withUpdatedText($0.caption) } ?? original
             guard self?.mode != .preview else { return }
             if message != nil { self?.textSendFlight?.finishAll() }
             if #available(macOS 12, *), let self = self, let message = message, message.attributes.contains(where: { $0 is RichTextMessageAttribute }) {
@@ -69,15 +67,13 @@ extension ChatController {
 
             let process:()->Void = { [weak self] in
                 if let message = message {
-                    let refused = RefusedEdits.shared.take(message.id, account: context.peerId)
-                    if refused != nil { RefusedEdits.shared.forget(message.id, in: context.account.postbox) }
                     self?.chatInteraction.update {
                         $0.updatedInterfaceState { current in
-                            var state = current.withEditMessage(message)
+                            if current.editState?.message.id == message.id { RefusedEdits.shared.forget(message.id, in: context.account.postbox, ifOpenFor: context.peerId) }
+                            var state = RefusedEdits.shared.take(message.id, account: context.peerId)?.reopened(in: current) ?? current.withEditMessage(message)
                             if let suggested = message.suggestPostAttribute {
                                 state = state.withUpdatedSuggestPost(.init(amount: suggested.amount, date: suggested.timestamp, mode: message.effectivelyIncoming(context.peerId) ? .suggest(message.id) : .edit(message.id)))
                             }
-                            if let refused { state = refused.reopened(in: state) }
                             if context.isPremium || context.peerId == peerId { return state }
                             return state.updatedEditState { $0.map { $0.withUpdated(state: $0.inputState.withoutAnimatedEmoji) } }
                         }

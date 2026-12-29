@@ -559,6 +559,7 @@ public final class ChatInteraction {
             forwardSelection.reset()
         }
         if changesMediaTarget {
+            if savesComposer, !changesChat, let previous = oldValue.interfaceState.editState { RefusedEdits.shared.forget(previous.message.id, in: context.account.postbox, ifOpenFor: context.peerId) }
             mediaEditSessionId = UUID()
             mediaEditSubmissionId = nil
             mediaReplacementId = nil
