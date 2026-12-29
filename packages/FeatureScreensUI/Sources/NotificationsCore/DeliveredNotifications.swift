@@ -61,13 +61,13 @@ public enum DeliveredNotifications {
     static func clear(accountId: AccountRecordId) { remove { $0.userInfo["accountId"] as? Int64 == accountId.int64 } }
 
     static func clearRead(of account: Account) -> Disposable {
-        let subscriptions = DisposableSet(), id = account.id, engine = TelegramEngine(account: account)
+        let subscriptions = DisposableSet(), id = account.id, engine = TelegramEngine(account: account), data = engine.data
         let check = { [postbox = account.postbox] in clearRead(accountId: id, postbox: postbox) }
         subscriptions.add(account.stateManager.appliedIncomingReadMessages.start(next: { clear($0, accountId: id) }))
         subscriptions.add(account.stateManager.deletedMessages.start(next: { _ in check() }))
         subscriptions.add(NotificationReadHooks.counts(engine).start(next: { _ in check() }))
         let reactions = DisposableDict<EngineMessage.Id>(), follow = { (messageId: EngineMessage.Id) -> Void in
-            let seen = engine.data.subscribe(TelegramEngine.EngineData.Item.Messages.Message(id: messageId)) |> filter { $0?._asMessage().reactionsAttribute?.hasUnseen != true } |> take(1)
+            let seen = data.subscribe(TelegramEngine.EngineData.Item.Messages.Message(id: messageId)) |> filter { $0?._asMessage().reactionsAttribute?.hasUnseen != true } |> take(1)
             reactions.set(seen.start(next: { _ in check() }), forKey: messageId)
         }
         subscriptions.add(reactions)
@@ -76,9 +76,9 @@ public enum DeliveredNotifications {
         subscriptions.add(topics)
         subscriptions.add(posted.signal().start(next: { userInfo in
             guard case let .message(accountId, messageId, _, _)? = NotificationOpening(userInfo), accountId == id else { return }
-            _ = (engine.data.get(TelegramEngine.EngineData.Item.Messages.Message(id: messageId)) |> map { $0?.threadId } |> deliverOnMainQueue).start(next: { [weak topics] threadId in
+            _ = (data.get(TelegramEngine.EngineData.Item.Messages.Message(id: messageId)) |> map { $0?.threadId } |> deliverOnMainQueue).start(next: { [weak topics] threadId in
                 guard let topics, let threadId else { return }
-                let read = engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.ThreadData(id: messageId.peerId, threadId: threadId))
+                let read = data.subscribe(TelegramEngine.EngineData.Item.Peer.ThreadData(id: messageId.peerId, threadId: threadId))
                     |> map { $0?.maxIncomingReadId } |> distinctUntilChanged
                 topics.set(read.start(next: { _ in check() }), forKey: "\(messageId.peerId.toInt64()) \(threadId)")
             })
