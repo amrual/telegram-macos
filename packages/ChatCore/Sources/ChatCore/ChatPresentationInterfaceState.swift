@@ -285,7 +285,7 @@ public final class ChatPresentationInterfaceState: Equatable {
                     return nil
                 }
             }
-            if message.hasTranslationAttribute(toLang: to) {
+            if EngineMessage(message).hasTranslationAttribute(toLang: to) {
                 return .complete(toLang: to)
             }
             return result[key]

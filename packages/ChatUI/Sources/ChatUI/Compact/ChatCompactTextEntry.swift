@@ -87,7 +87,7 @@ enum ChatCompactTextEntry {
         let draft = message.attributes.first(where: { $0 is TypingDraftMessageAttribute }) as? TypingDraftMessageAttribute
         let expanded = expandedMessages.with({ $0.contains(message.id) }) ? attribute.fullInstantPage : nil
         if case let .complete(language)? = entry.additionalData.translate {
-            let translated = message.translationAttribute(toLang: language)?.instantPage
+            let translated = EngineMessage(message).translationAttribute(toLang: language)?.instantPage
             return .init(page: translated ?? expanded ?? attribute.instantPage, showsMore: false, streaming: draft != nil)
         }
         if let expanded {
@@ -155,7 +155,8 @@ enum ChatCompactTextEntry {
         message.id.peerId.namespace == Namespaces.Peer.SecretChat && (message.id.namespace == Namespaces.Message.Local || message.id.namespace == Namespaces.Message.SecretIncoming)
     }
 
-    static func replacementText(_ message: Message, entry: ChatHistoryEntry) -> (text: String, entities: [MessageTextEntity])? {
+    static func replacementText(_ source: Message, entry: ChatHistoryEntry) -> (text: String, entities: [MessageTextEntity])? {
+        let message = EngineMessage(source)
         if case let .complete(language)? = entry.additionalData.summarize,
            let summary = message.summarizeAttribute?.summaryForLang(language), !summary.text.isEmpty {
             return (summary.text, summary.entities)

@@ -1,7 +1,6 @@
-import Postbox
 import TelegramCore
 
-public extension Message {
+public extension EngineMessage {
     var summarizeAttribute: SummarizationMessageAttribute? { attributes.lazy.compactMap { $0 as? SummarizationMessageAttribute }.first }
 
     func translationAttribute(toLang: String) -> TranslationMessageAttribute? {
