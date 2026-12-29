@@ -43,7 +43,7 @@ extension ChatLoomDrawnTextFold {
     }
 }
 
-final class ChatLoomDrawnTextRun {
+struct ChatLoomDrawnTextRun {
     enum Kind: Equatable {
         case spoiler
         case quoteExpand(block: Int)
@@ -56,18 +56,10 @@ final class ChatLoomDrawnTextRun {
     let frame: CGRect
     let layout: ChatDrawnSelectableText
     let messageId: EngineMessage.Id?
+    var expanded = false
 
     var lineCount: Int {
         layout.lineCount
-    }
-
-    init(kind: Kind, part: String, range: NSRange, frame: CGRect, layout: ChatDrawnSelectableText, messageId: EngineMessage.Id? = nil) {
-        self.kind = kind
-        self.part = part
-        self.range = range
-        self.frame = frame
-        self.layout = layout
-        self.messageId = messageId
     }
 
     var region: ChatLoomTextBubble.Region {
@@ -160,13 +152,13 @@ enum ChatLoomDrawnHostText {
         if let fold, fold.canReveal {
             runs.append(ChatLoomDrawnTextRun(kind: .quoteExpand(block: fold.index), part: part,
                                              range: NSRange(location: 0, length: layout.value.length),
-                                             frame: CGRect(origin: origin, size: fold.size), layout: layout, messageId: messageId))
+                                             frame: CGRect(origin: origin, size: fold.size), layout: layout, messageId: messageId, expanded: fold.isRevealed))
         }
         if fold?.canReveal != true || fold?.layered == true {
             for (index, quote) in quotes.enumerated() where quote.header != nil {
                 let header = codeHeaderFrame(quote.frame)
                 runs.append(ChatLoomDrawnTextRun(kind: .codeCopy(quote: index), part: part, range: quote.range,
-                                                 frame: header.offsetBy(dx: origin.x, dy: origin.y), layout: layout))
+                                                 frame: header.offsetBy(dx: origin.x, dy: origin.y), layout: layout, messageId: nil))
             }
         }
         return runs

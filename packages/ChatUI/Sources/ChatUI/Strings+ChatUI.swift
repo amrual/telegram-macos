@@ -210,6 +210,7 @@ enum L {
     }
 
     enum message {
+        static var contextGoto: String { Localization.translate(key: "Message.Context.Goto", hash: 0xd4b5e288c6ced27d) }
         static var contextReport: String { Localization.translate(key: "Message.Context.Report", hash: 0xaefad28e49f6f37c) }
         static var invoiceLabel: String { Localization.translate(key: "Message.InvoiceLabel", hash: 0x82a9c062c5e0f598) }
         static var replyActionButtonShowReceipt: String { Localization.translate(key: "Message.ReplyActionButtonShowReceipt", hash: 0xe2d841914eec0240) }
@@ -272,7 +273,15 @@ enum L {
     enum voiceOver {
         static var chatContact: String { Localization.translate(key: "VoiceOver.Chat.Contact", hash: 0x38c6554f6bdf96a0) }
         static var chatMessage: String { Localization.translate(key: "VoiceOver.Chat.Message", hash: 0xd8f3d522fdb1224f) }
+        static var commonCancelDownload: String { Localization.translate(key: "VoiceOver.Common.CancelDownload", hash: 0xd72b7328e2066b58) }
+        static var commonCollapse: String { Localization.translate(key: "VoiceOver.Common.Collapse", hash: 0xf755e16f47b11028) }
+        static var commonCopy: String { Localization.translate(key: "VoiceOver.Common.Copy", hash: 0xf605f43a4da1739c) }
+        static var commonDownload: String { Localization.translate(key: "VoiceOver.Common.Download", hash: 0x5f68edcf508bd044) }
+        static var commonExpand: String { Localization.translate(key: "VoiceOver.Common.Expand", hash: 0xe03d74a2edd97911) }
+        static var commonOpen: String { Localization.translate(key: "VoiceOver.Common.Open", hash: 0x67ac904cc2b42615) }
+        static var commonPause: String { Localization.translate(key: "VoiceOver.Common.Pause", hash: 0x7d79834c965487b8) }
         static func commonPhotoOf(_ p1: String) -> String { Localization.translate(key: "VoiceOver.Common.PhotoOf", hash: 0xf9a43771abb20431, [p1]) }
+        static var commonPlay: String { Localization.translate(key: "VoiceOver.Common.Play", hash: 0x18fafe915ff1e13a) }
         static var commonProfilePhoto: String { Localization.translate(key: "VoiceOver.Common.ProfilePhoto", hash: 0x6b5c1731ea40ab68) }
         static var commonSelect: String { Localization.translate(key: "VoiceOver.Common.Select", hash: 0xcbf0d0cb93fe14de) }
         static var commonStories: String { Localization.translate(key: "VoiceOver.Common.Stories", hash: 0xa65a1dc21dbeab92) }

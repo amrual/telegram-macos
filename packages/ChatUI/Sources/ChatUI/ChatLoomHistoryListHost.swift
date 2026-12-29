@@ -262,6 +262,10 @@ final class ChatLoomHistoryListHost: ChatLoomHistorySurface {
         scheduleDrawnRefresh()
     }
 
+    func surfaceActions(for item: HostedRowItem) -> [PlatformAccessibilityAction]? {
+        list.drawnKey(for: item).flatMap { list.interaction.native?.actionHandlers[$0] }
+    }
+
     func surfaceIsRealized(_ item: HostedRowItem) -> Bool {
         list.drawnKey(for: item).flatMap(list.realizedRowRect) != nil
     }

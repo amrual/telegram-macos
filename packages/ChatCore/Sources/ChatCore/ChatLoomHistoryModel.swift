@@ -58,6 +58,7 @@ public protocol ChatLoomHistorySurface: AnyObject {
     func surfaceDidChange()
     func surfaceDidMeasure(width: CGFloat)
     func surfaceDidEndLiveResize()
+    func surfaceActions(for item: HostedRowItem) -> [PlatformAccessibilityAction]?
     func surfaceIsRealized(_ item: HostedRowItem) -> Bool
     func surfacePlayFocus(_ item: HostedRowItem, innerId: AnyHashable?, text: String?, range: NSRange?) -> Bool
     func surfaceReload(items: [HostedRowItem])
@@ -74,6 +75,7 @@ public protocol ChatLoomHistorySurface: AnyObject {
 }
 
 public extension ChatLoomHistorySurface {
+    func surfaceActions(for item: HostedRowItem) -> [PlatformAccessibilityAction]? { nil }
     var surfaceAppliesScrollUpdates: Bool { false }
     var surfaceSyncsWidthLayout: Bool { false }
     var surfaceScrollLag: CGFloat { 0 }
@@ -114,7 +116,7 @@ final class ChatLoomHistoryRowNode: PlatformAccessibilityNode {
     var help: String? { item?.accessibilityHelp }
     var isEnabled: Bool { item?.accessibilityIsEnabled == true }
     var isSelected: Bool { item?.accessibilityIsSelected == true }
-    var actions: [PlatformAccessibilityAction]? { item?.accessibilityCustomActions }
+    var actions: [PlatformAccessibilityAction]? { item.flatMap { model?.surface?.surfaceActions(for: $0) ?? $0.accessibilityCustomActions } }
     var parent: Any? { item == nil ? nil : model?.container }
     var index: Int { item.flatMap { model?.index(of: $0) } ?? 0 }
     var commands: [PlatformAccessibilityCommand] {
@@ -362,11 +364,8 @@ public final class ChatLoomHistoryModel: HostedRowOwner, InteractionContentViewP
     public func item(stableId: AnyHashable) -> HostedRowItem? { listhash[stableId] }
 
     public func index(of item: HostedRowItem) -> Int? {
-        if let index = item._index, index < list.count, list[index] === item {
-            return index
-        }
-        guard let current = listhash[item.stableId], let index = current._index else { return nil }
-        return index
+        if let index = item._index, optionalItem(at: index) === item { return index }
+        return listhash[item.stableId]?._index
     }
 
     private func findItem(_ stableId: AnyHashable) -> HostedRowItem? {

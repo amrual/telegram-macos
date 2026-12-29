@@ -443,7 +443,7 @@ final class ChatLoomDrawnRowNative {
     private weak var observedInteraction: ChatInteraction?
     private var clearObserver: NSObjectProtocol?
     private lazy var focusWatch = PlatformWindowWatch([.focus]) { [weak self] _ in self?.scheduleRefresh() }
-    private var actionHandlers: [Int: [PlatformAccessibilityAction]] = [:]
+    private(set) var actionHandlers: [Int: [PlatformAccessibilityAction]] = [:]
     private var lingering: [Int: CFAbsoluteTime] = [:]
     private var checkSlides: [Int: CFAbsoluteTime] = [:]
     private var successTimer: Foundation.Timer?
@@ -1167,13 +1167,9 @@ final class ChatLoomDrawnRowNative {
     }
 
     func performAccessibilityAction(key: Int, index: Int) {
-        guard let actions = actionHandlers[key], index >= 0, index < actions.count else { return }
+        guard let actions = actionHandlers[key], actions.indices.contains(index) else { return }
         let action = actions[index]
-        if action.name == L.voiceOver.messageContextOpenMessageMenu {
-            _ = showMenu(key: key)
-        } else {
-            _ = action.perform()
-        }
+        _ = action.name == L.voiceOver.messageContextOpenMessageMenu ? showMenu(key: key) : action.perform()
     }
 
     func reveal(for item: HostedRowItem) -> ChatLoomDrawnReveal? {
@@ -1512,7 +1508,7 @@ final class ChatLoomDrawnRowNative {
             fields["fb"] = .bool(focus.below)
         }
         if voiceOver {
-            var actions = (item.accessibilityCustomActions ?? []) + linkActions(item)
+            var actions = (item.accessibilityCustomActions ?? []) + pointerActions(item, key: key)
             if let warning = item as? ChatCompactUnsupportedItem { actions.append(warning.drawnUpdateAction) }
             if item.chatInteraction.presentation.selectionState != nil, item.isSelectable {
                 actions.append(PlatformAccessibilityAction(L.voiceOver.commonSelect, perform: { [weak item] in
@@ -1531,21 +1527,54 @@ final class ChatLoomDrawnRowNative {
         return .record(LoomRecord(fields))
     }
 
-    private func linkActions(_ item: any ChatHistoryMessageRow) -> [PlatformAccessibilityAction] {
-        guard let layout = (item as? ChatLoomHistoryServiceItem)?.serviceText as ChatDrawnSelectableText? ?? (item as? ChatCompactTextItem)?.linkText else { return [] }
-        var result: [PlatformAccessibilityAction] = []
+    private func pointerTarget(_ item: any ChatHistoryMessageRow, key: Int) -> ChatLoomTextBubble.Registered? {
+        guard item.chatInteraction.mode != .preview, item.chatInteraction.presentation.selectionState == nil, host?.drawnRowItem(for: key) === item else { return nil }
+        return host?.drawnRows.registration(for: key)
+    }
+
+    private func pointerActions(_ item: any ChatHistoryMessageRow, key: Int) -> [PlatformAccessibilityAction] {
+        guard let target = pointerTarget(item, key: key) else { return [] }
+        func action(_ name: String, _ perform: @escaping (any ChatHistoryMessageRow) -> Bool) -> PlatformAccessibilityAction {
+            PlatformAccessibilityAction(name) { [weak self, weak item] in
+                guard let item, self?.pointerTarget(item, key: key) != nil else { return false }
+                return perform(item)
+            }
+        }
+        var result = target.textRuns.compactMap { run -> PlatformAccessibilityAction? in
+            if case .spoiler = run.kind { return nil }
+            let name = if case .codeCopy = run.kind { L.voiceOver.commonCopy } else { run.expanded ? L.voiceOver.commonCollapse : L.voiceOver.commonExpand }
+            return action(name) { [weak self] in run.perform(item: $0, window: self?.host?.drawnRoot?.hostWindow) }
+        }
+        if item.compactReply != nil {
+            result.append(action(L.message.contextGoto) { target in
+                target.compactReply.map { ChatCompactReply.activate(target, model: $0.model) } != nil
+            })
+        }
+        let pressed: () -> [ChatLoomVisualBubble.Region] = { [weak self, weak item] in
+            guard let media = item as? ChatCompactMediaItem, media.paid == nil else { return [] }
+            return (self?.host?.drawnOwner?.visual.regions[key] ?? []).filter { $0.kind == .media }
+        }
+        let regions = pressed()
+        result += regions.map { region in
+            action(regions.count > 1 ? "\(L.voiceOver.commonOpen) \(region.index + 1)" : L.voiceOver.commonOpen) { [weak self] target in
+                guard let owner = self?.host?.drawnOwner, let current = pressed().first(where: { $0.index == region.index }) else { return false }
+                return ChatLoomDrawnRowActions.visual(current, item: target, owner: owner)
+            }
+        }
+        let audio = host?.drawnOwner.flatMap(ChatLoomDrawnAudioLive.live(for:))?.accessibilityActions(key: key) ?? []
+        result += audio.map { control in action(control.name) { _ in control.perform() } }
+        guard let layout = (item as? ChatLoomHistoryServiceItem)?.serviceText as ChatDrawnSelectableText? ?? (item as? ChatCompactTextItem)?.linkText else { return result }
         var seen: Set<String> = []
         let label = item.accessibilityLabel
-        for (range, value) in layout.value.linkRuns where range.length > 0 && (item.hiddenSpoiler == nil || !layout.value.spoilerRanges.contains(where: { NSIntersectionRange($0, range).length > 0 })) {
-            guard let text = layout.value.substring(range), text != label, !seen.contains(text) else { continue }
-            seen.insert(text)
-            result.append(PlatformAccessibilityAction(text, perform: { [weak layout] in
+        return result + layout.value.linkRuns.compactMap { range, value in
+            guard range.length > 0, item.hiddenSpoiler == nil || !layout.value.spoilerRanges.contains(where: { NSIntersectionRange($0, range).length > 0 }),
+                  let text = layout.value.substring(range), text != label, seen.insert(text).inserted else { return nil }
+            return action(text) { [weak layout] _ in
                 guard let layout else { return false }
                 layout.interactions.processURL(value)
                 return true
-            }))
+            }
         }
-        return result
     }
 
     private func arrow(_ reveal: ChatLoomDrawnReveal, item: any ChatHistoryMessageRow, size: CGSize) -> Value? {

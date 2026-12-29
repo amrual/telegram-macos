@@ -154,6 +154,7 @@ final class ChatLoomHistoryList {
         drawnRows.visual.displayView = root
         if let context {
             ChatLoomDrawnAudioLive.install(on: root, owner: drawnRows, context: context)
+            ChatLoomDrawnAudioLive.live(for: drawnRows)?.changed = { [weak self] in self?.interaction.native?.scheduleRefresh() }
             root.images = drawnRows.imageChain(context: context, base: ChatLoomDrawnRichImages(account: context.account, fallback: (context as? LoomUIContextProviding)?.loomImages))
         }
         ChatLoomDrawnRichTextRefresh.register(self) { [weak self] item in
