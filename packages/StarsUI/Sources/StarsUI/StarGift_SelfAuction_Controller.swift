@@ -33,5 +33,5 @@ public func giftSelfAuction(_ gift: StarGift, _ attributes: [StarGift.UniqueGift
         "artwork": gift.generic.map { .string(LoomStickerFiles.name($0.file)) } ?? .null,
         "seed": .int(Int.random(in: 0...Int(Int32.max)))
     ]
-    return LoomScreens.modal("stars.selfauction", context: context, state: state, native: ["stickers": attributes.compactMap(\.file) + [gift.generic?.file].compactMap { $0 }, "layers": cards.layers, "images": images])
+    return LoomScreens.modal("stars.selfauction", context: context, state: state, native: ["stickers": attributes.compactMap(\.file) + [gift.generic?.file].compactMap { $0 }, "images": images])
 }

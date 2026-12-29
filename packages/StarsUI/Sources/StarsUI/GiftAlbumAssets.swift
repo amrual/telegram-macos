@@ -78,7 +78,7 @@ extension GiftAlbumAssets {
         guard let context = arguments.context, let peerId = arguments.peer("peerId") else { return nil }
         self.init(context: context, peerId: peerId, profile: arguments.native("profile"), embedded: arguments.state["embedded"] == true)
     }
-    public func bind(_ screen: inout LoomScreenConfiguration) { (screen.layers, screen.images) = (giftCards.layers, giftCards.images) }
+    public func bind(_ screen: inout LoomScreenConfiguration) { screen.images = giftCards.images }
     public func attach(_ screen: LoomScreenController) { screen.isEmbeddedPage = true }
 }
 
@@ -167,7 +167,7 @@ public final class GiftAlbumAssets: LoomBoundLibrary, LoomPageBackend {
 
     func edit(_ id: Int32, _ apply: @escaping ([Gift], [Gift]) -> Void) {
         let cards = GiftCardsLoom(context: context, fallback: (context as? LoomUIContextProviding)?.loomImages)
-        guard let modal = LoomScreens.modal("stars.select_gifts", context: context, state: ["peerId": .string(String(peerId.toInt64())), "collectionId": .int(Int(id))], native: ["layers": cards.layers, "images": cards.images], onResult: { result in
+        guard let modal = LoomScreens.modal("stars.select_gifts", context: context, state: ["peerId": .string(String(peerId.toInt64())), "collectionId": .int(Int(id))], native: ["images": cards.images], onResult: { result in
             guard let lists = result.asList, lists.count == 2, let added = lists[0].asList, let removed = lists[1].asList else { return }
             apply(added.compactMap { cards.profileGifts[$0.text] }, removed.compactMap { cards.profileGifts[$0.text] })
         }) else { return }

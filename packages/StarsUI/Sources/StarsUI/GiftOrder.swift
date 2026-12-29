@@ -23,6 +23,7 @@ public final class GiftOrder: LoomBoundLibrary, LoomPageBackend {
     var auction: GiftAuctionContext?
     let premiumOrder: PremiumGiftOrder?
     var gift: StarGift.Gift? { option.nativeStarGift }
+    private lazy var frames = gift.flatMap { $0.file.isAnimatedSticker ? $0.file.registerFrames(context.engine) : nil }
     var starsOption: CachedPremiumGiftOption? {
         option.starProduct.map { CachedPremiumGiftOption(months: $0.months, currency: $0.giftOption.currency, amount: $0.giftOption.amount, botUrl: nil, storeProductId: $0.giftOption.storeProductId) }
     }
@@ -46,7 +47,7 @@ public final class GiftOrder: LoomBoundLibrary, LoomPageBackend {
         }
         screen.state["recipientIsAccount"] = .bool(peer.id == context.peerId)
         screen.stickers = gift.map { [$0.file] } ?? []
-        screen.layers = GiftStickerHost.layers(context) { [weak self] in $0 == "preview" ? self?.gift?.file : nil }
+        screen.state["giftFrames"] = .string(frames?.key ?? "")
         screen.images = avatars
     }
 

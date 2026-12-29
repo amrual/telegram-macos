@@ -19,7 +19,8 @@ import TelegramEngineBackend
 
 public final class GiftCardsLoom: LoomPageBackend {
     private struct Card {
-        let file: TelegramMediaFile?
+        let file: EngineMedia.Id?
+        let frames: FrameSourceRegistration?
         let peer: EnginePeer?
     }
 
@@ -91,7 +92,7 @@ public final class GiftCardsLoom: LoomPageBackend {
         let liquid, media, animated, payment, market, bare, profile, preview, transfer, grid: Bool
         let scale: Double
         let now: Int
-        var surface, title, emoji, backdropKey, glassTint, sender, senderAvatar: String?
+        var surface, frames, title, emoji, backdropKey, glassTint, sender, senderAvatar: String?
         var toggle, upgrade, resale, unavailable, auction, soldOut, premiumOnly, tonOnly, onchain, saved, pinned: Bool?
         var total, minResale, stars, perUser, auctionStart, lockDate, number, resellStars, nanotons, collectibleOuter: Int?
     }
@@ -101,7 +102,9 @@ public final class GiftCardsLoom: LoomPageBackend {
     }
 
     public func record(_ option: GiftCardAsset, key: String, surface: LoomColor? = nil) -> Value {
-        cards[key] = Card(file: option.file, peer: option.peer)
+        let animated = option.payment == nil ? option.file.flatMap { $0.isAnimatedSticker ? $0 : nil } : nil
+        let frames = cards[key].flatMap { $0.file == animated?.fileId ? $0.frames : nil } ?? context.flatMap { animated?.registerFrames($0.engine) }
+        cards[key] = Card(file: animated?.fileId, frames: frames, peer: option.peer)
         var fields = CardFields(asset: key, key: key, id: "gift." + key, giftId: option.gift.map { String($0.id) } ?? key,
                                 decimal: walletDecimalSeparator, grouping: walletGroupingSeparator, liquid: Platform.current.glass.enabled,
                                 media: option.file != nil, animated: option.file?.isAnimatedSticker == true, payment: option.payment != nil, market: option.nativeStarUniqueGift != nil,
@@ -109,6 +112,7 @@ public final class GiftCardsLoom: LoomPageBackend {
                                 preview: option.preview, transfer: option.transferable, grid: option.profileGrid,
                                 scale: Double(System.backingScale), now: Int(Date().timeIntervalSince1970))
         fields.surface = surface.flatMap(LoomColorHex.clampedSRGB)
+        fields.frames = frames?.key
         fields.toggle = option.selected
         if let generic = option.gift?.generic {
             fields.title = generic.title
@@ -177,10 +181,6 @@ public final class GiftCardsLoom: LoomPageBackend {
         return value
     }
 
-    public var layers: LoomHostedLayerFactory {
-        GiftStickerHost.layers(context) { [weak self] in self?.cards[$0]?.file }
-    }
-
     public var images: LoomImageSource {
         GiftLoomImages(owner: self, fallback: backdrops, handles: { $0.handles($1) },
                        load: { $0.image($1, size: $2, update: $3) },
@@ -246,17 +246,6 @@ final class GiftLoomImages<Owner: AnyObject>: LoomLayeredImageSource {
 }
 
 public final class GiftStickerHost: LoomHostedPlaybackLayer, LoomSlotLayer {
-    static func layers(_ context: (any AccountContextProtocol)?, file: @escaping (String) -> TelegramMediaFile?) -> LoomHostedLayerFactory {
-        { [weak context] element in
-            let name = element.style.image
-            let once = name.hasPrefix("giftStickerOnce:")
-            let end = name.hasPrefix("giftStickerEnd:")
-            let prefix = once ? "giftStickerOnce:" : end ? "giftStickerEnd:" : "giftSticker:"
-            guard name.hasPrefix(prefix), let context, let asset = file(String(name.dropFirst(prefix.count))) else { return nil }
-            return GiftStickerHost(account: context.account, file: asset, playPolicy: once ? .onceEnd : end ? .toEnd(from: .max) : .framesCount(2))
-        }
-    }
-
     public let nativeContent: LoomHostLayer = SimpleLayer()
     private let account: Account
     private var file: TelegramMediaFile?

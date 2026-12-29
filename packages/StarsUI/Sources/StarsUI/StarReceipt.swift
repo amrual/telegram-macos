@@ -20,7 +20,10 @@ public final class StarReceipt: LoomBoundLibrary, LoomPageBackend {
         let images = UniqueGiftLoomImages(context: context, fallback: avatars)
         backdropImages = images
         screen.images = images
-        screen.layers = GiftStickerHost.layers(context) { [weak self] in $0 == "receipt" ? self?.currentGiftFile : nil }
+        screen.layers = { [weak self] element in
+            guard let self, element.style.image == "giftStickerOnce:receipt", let file = self.currentGiftFile else { return nil }
+            return GiftStickerHost(account: self.context.account, file: file, playPolicy: .onceEnd)
+        }
         let analytics: AnalyticsScreen = switch purpose {
         case .starGift: .giftsGift
         case .unavailableGift: .giftsSoldOut

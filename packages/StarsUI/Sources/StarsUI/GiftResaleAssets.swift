@@ -53,7 +53,7 @@ public final class GiftResaleAssets: LoomBoundLibrary, LoomPageBackend {
 
     public func bind(_ screen: inout LoomScreenConfiguration) {
         screen.state.merge(["craft": .bool(craftGiftsContext != nil), "backingScale": .double(Double(System.backingScale))]) { $1 }
-        (screen.layers, screen.images) = (cards.layers, images.source(fallback: cards.images))
+        screen.images = images.source(fallback: cards.images)
     }
 
     public func finish(_ result: Value) {

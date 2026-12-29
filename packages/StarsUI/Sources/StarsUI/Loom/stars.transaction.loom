@@ -245,7 +245,7 @@ ScrollPage {
                 VStack(spacing: 0, alignment: .center) {
                     if tx.isGift {
                         Spacer().frame(height: 10)
-                        Media(giftStickerSource("receipt", "once")).frame(width: 130, height: 130).accessibility(role: "none").id("giftSticker")
+                        Media("giftStickerOnce:receipt").frame(width: 130, height: 130).accessibility(role: "none").id("giftSticker")
                         Spacer().frame(height: 10)
                     } else {
                         Spacer().frame(height: 20)

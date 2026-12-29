@@ -296,14 +296,13 @@ final class SelectColorSession: LoomAppDataHost, LoomBoundLibrary {
     }
 
     func bind(_ screen: inout LoomScreenConfiguration) {
-        let giftLayers = giftCards.layers
         screen.layers = { [weak self] element in
             guard let self else { return nil }
             let name = element.style.image
             if name.hasPrefix("selectColorPattern:") { return self.context.map(SelectColorProfileBgHost.init) }
             if name.hasPrefix("selectColorStatus:") { return self.makeProfileStatusLayer(name) }
             if name.hasPrefix("selectColorIcon:") { return self.makeIconLayer(name) }
-            return self.purchaseLayers(for: name)?(element) ?? giftLayers(element)
+            return self.purchaseLayers(for: name)?(element)
         }
         screen.images = makeSelectColorImages(session: self, fallback: SelectColorPurchaseImages(session: self, fallback: giftCards.images))
         if opensPages { return }

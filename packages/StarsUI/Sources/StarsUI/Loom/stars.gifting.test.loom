@@ -241,3 +241,13 @@ test "an auction gift that couldn't be prepared says so and can be pressed again
     expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
     expect(checking == "")
 }
+
+test "a gift on a card is drawn from the frame source, and nothing is drawn without a key" {
+    expect(giftStickerSource("k", "still") == "frames:k:still:rate=30")
+    expect(giftStickerSource("k", "once") == "frames:k:once:rate=30")
+    expect(giftStickerSource(nil, "once") == "" && giftStickerSource("", "still") == "")
+    expect(displayGift(["asset": "a", "key": "a", "id": "gift.a", "media": true, "animated": true, "payment": false, "preview": true, "scale": 2, "palette": ["dark": false, "background": "#ffffffff", "text": "#000000ff"], "frames": "k"], false, false).sticker == "frames:k:still:rate=30")
+    expect(displayGift(["asset": "a", "key": "a", "id": "gift.a", "media": true, "animated": true, "payment": false, "preview": true, "scale": 2, "palette": ["dark": false, "background": "#ffffffff", "text": "#000000ff"]], false, false).sticker == "")
+    expect(displayGift(["asset": "a", "key": "a", "id": "gift.a", "media": true, "animated": true, "payment": true, "preview": true, "scale": 2, "palette": ["dark": false, "background": "#ffffffff", "text": "#000000ff"], "months": 6], false, false).sticker == "lottie:premium_gift_6:last")
+    expect(displayGift(["asset": "a", "key": "a", "id": "gift.a", "media": true, "animated": true, "payment": true, "preview": true, "scale": 2, "palette": ["dark": false, "background": "#ffffffff", "text": "#000000ff"], "months": 1], false, false).sticker == "lottie:premium_gift_3:last")
+}
