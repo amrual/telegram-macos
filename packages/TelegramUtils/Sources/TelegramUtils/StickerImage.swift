@@ -1,6 +1,7 @@
 import FastBlur; import Foundation
 import FoundationUtils
 import ImageDecodeXPC
+import PlatformServices
 import Postbox
 import SwiftSignalKit
 import TelegramCore
@@ -84,6 +85,18 @@ private func stickerData(
                 }
             }
         }
+}
+
+public extension TelegramMediaFile {
+    func registerFrames(_ engine: TelegramEngine, tintable: Bool = false) -> FrameSourceRegistration? {
+        let reference = packFileReference, resource = self.resource
+        return FrameSource.shared?.register(FrameSourceDescriptor(contentId: "emoji/\(fileId.id)", tintable: tintable)) { deliver in
+            let fetch = engine.resources.fetch(reference: reference.stickerResourceReference(resource), userLocation: reference.userLocation, userContentType: reference.userContentType).start()
+            let data = (engine.resources.data(resource: EngineMediaResource(resource)) |> filter { $0.isComplete } |> take(1))
+                .start(next: { deliver($0.read().map { FrameSourceLoaded(data: $0) }) })
+            return { fetch.dispose(); data.dispose() }
+        }
+    }
 }
 
 public extension FileMediaReference {

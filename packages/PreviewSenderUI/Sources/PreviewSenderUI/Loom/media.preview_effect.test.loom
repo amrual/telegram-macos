@@ -1,8 +1,9 @@
 test "the badge lands before the burst finishes" {
-    handle("play", args: [120, 80, 300, 300, 16, 16, true])
+    handle("play", args: [120, 80, 300, 300, 16, 16, true, "k1"])
     expect(element("flight").exists && element("artwork").exists)
     expect(element("flight").frame.x == 300 && element("flight").frame.y == 300)
     expect(element("flight").frame.width == 16 && element("flight").frame.height == 16)
+    expect(frames == "k1")
     expect(burstFrame(target).x == 150 && burstFrame(target).y == 186)
     expect(element("artwork").frame.width == 200 && element("artwork").frame.height == 200)
     expect(flight.x[0] == -188 && flight.y[0] == -228)
@@ -16,7 +17,7 @@ test "the badge lands before the burst finishes" {
 }
 
 test "missing artwork cannot keep a window overlay alive" {
-    handle("play", args: [308, 308, 300, 300, 16, 16, false])
+    handle("play", args: [308, 308, 300, 300, 16, 16, false, "k1"])
     expect(flight.y[4] == 0)
     advance(210)
     expectEvent("landed", count: 1)
@@ -24,14 +25,14 @@ test "missing artwork cannot keep a window overlay alive" {
 }
 
 test "a stalled effect expires" {
-    handle("play", args: [12, 24, 300, 300, 16, 16, true])
+    handle("play", args: [12, 24, 300, 300, 16, 16, true, "k1"])
     advance(6100)
     expect(!element("artwork").exists)
     expectEvent("finished", count: 1)
 }
 
 test "artwork can end before the badge lands" {
-    handle("play", args: [308, 90, 300, 300, 16, 16, true])
+    handle("play", args: [308, 90, 300, 300, 16, 16, true, "k1"])
     expect(flight.x[4] == 0 && flight.y[4] < -218)
     handle("artworkEnded")
     expect(element("flight").exists && !element("artwork").exists)

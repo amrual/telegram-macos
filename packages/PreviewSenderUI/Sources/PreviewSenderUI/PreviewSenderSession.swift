@@ -454,6 +454,7 @@ private final class PreviewSenderSession {
     private var rowItemsByKey: [String: any PreviewSenderItem] = [:]
     private var rowControls: [String: Weak<PreviewSenderRowControl>] = [:]
     private var effectOverlay: LoomEmbeddedScreen?
+    private var effectFrames: (id: String, registration: FrameSourceRegistration?) = ("", nil)
     private(set) weak var loomView: LoomView?
     private weak var registeredWindow: HandlerWindow?
     private weak var hostModal: LoomScreenModal?
@@ -1849,16 +1850,9 @@ private final class PreviewSenderSession {
             let animation = effect.effect.effectAnimation?._parse()
             weak var player: LoomEmbeddedScreen?
             let layers: LoomHostedLayerFactory = { [weak self] element in
-                guard let self else { return nil }
-                switch element.style.image {
-                case "flight":
-                    return self.sticker(file, size: element.frame.size)
-                case "artwork":
-                    return LoomStickerEffectLayer(engine: self.context.engine, file: file, animation: animation) { [weak player] in
-                        DispatchQueue.main.async { [weak player] in _ = player?.handle("artworkEnded") }
-                    }
-                default:
-                    return nil
+                guard let self, element.style.image == "artwork" else { return nil }
+                return LoomStickerEffectLayer(engine: self.context.engine, file: file, animation: animation) { [weak player] in
+                    DispatchQueue.main.async { [weak player] in _ = player?.handle("artworkEnded") }
                 }
             }
             guard let anchor = view.element(id: "effectBadge"),
@@ -1882,16 +1876,12 @@ private final class PreviewSenderSession {
             content.attachSlot(overlay.view, below: nil)
             let start = overlay.view.convert(CGPoint(x: origin.midX, y: origin.midY), from: nil)
             let target = view.convert(view.rect(of: anchor), to: overlay.view)
-            if !overlay.handle("play", [.double(start.x), .double(start.y), .double(target.minX), .double(target.minY), .double(target.width), .double(target.height), .bool(animation != nil || file.premiumEffect != nil)]) {
+            if !overlay.handle("play", [.double(start.x), .double(start.y), .double(target.minX), .double(target.minY), .double(target.width), .double(target.height), .bool(animation != nil || file.premiumEffect != nil), .string(self.effectFrames.registration?.key ?? "")]) {
                 self.removeEffectOverlay()
                 call.send(event, [.string(id)])
             }
             self.draft.update { $0.updatedInterfaceState { $0.withRemovedEffectRect() } }
         }
-    }
-
-    func sticker(_ file: TelegramMediaFile, size: CGSize) -> LoomAnimatedEmoji {
-        LoomAnimatedEmoji(InlineStickerItemLayer(account: context.account, file: file, size: size, playPolicy: .onceEnd), respectsLiteMode: false)
     }
 
     func cleanup() {
@@ -2209,6 +2199,8 @@ private final class PreviewSenderSession {
         }
         snapshot.effectOrigin = messageEffect?.fromRect != nil
         snapshot.effectId = messageEffect.map { String($0.effect.effectSticker.fileId.id) } ?? ""
+        if snapshot.effectId != effectFrames.id { effectFrames = (snapshot.effectId, messageEffect?.effect.effectSticker._parse().registerFrames(context.engine)) }
+        snapshot.effectFrames = effectFrames.registration?.key ?? ""
         switch chat.mode {
         case .scheduled: snapshot.sendMode = "scheduled"
         case .history, .thread: snapshot.historyOrThread = true
@@ -2230,7 +2222,6 @@ private final class PreviewSenderSession {
 
 public final class AttachmentComposer: LoomBoundLibrary, LoomAppDataHost {
     private static let rowPrefix = "previewSender.row:"
-    private static let effectPrefix = "previewSender.effect:"
 
     private let session: PreviewSenderSession
     private let environment: LoomUIEnvironment?
@@ -2314,11 +2305,6 @@ public final class AttachmentComposer: LoomBoundLibrary, LoomAppDataHost {
                 return session.makeCaptionControl()
             }
             return nil
-        }
-        screen.layers = { [weak session] element in
-            guard let session, let effect = session.messageEffect,
-                  element.style.image == Self.effectPrefix + String(effect.effect.effectSticker.fileId.id) else { return nil }
-            return session.sticker(effect.effect.effectSticker._parse(), size: element.frame.size)
         }
 
     }

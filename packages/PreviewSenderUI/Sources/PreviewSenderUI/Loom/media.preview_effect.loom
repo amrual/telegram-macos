@@ -5,6 +5,7 @@ meta structuralAnimation = 0
 state flight = nil
 state target = nil
 state artwork = false
+state frames = ""
 let duration = 0.2
 let effectSide = 200
 let samples = map(range(10), i => i / 9)
@@ -21,7 +22,8 @@ func path(fromX, fromY, x, y, width, height) {
     return ["x": map(samples, t => dx * (1 - t)), "y": map(samples, t => dy * (1 - t) + 4 * t * (1 - t) * rise)]
 }
 
-on play(fromX, fromY, x, y, width, height, hasArtwork) {
+on play(fromX, fromY, x, y, width, height, hasArtwork, key) {
+    frames = key
     target = ["x": x, "y": y, "width": width, "height": height]
     flight = path(fromX, fromY, x, y, width, height)
     artwork = hasArtwork
@@ -45,7 +47,7 @@ on artworkEnded() {
 
 ZStack(alignment: .topLeading) {
     if flight != nil {
-        StickerPreviewArtwork(layer: ["name": "flight", "frame": ["x": 0, "y": 0, "width": target.width, "height": target.height]], revision: 1)
+        Media("frames:\(frames):once").frame(width: target.width, height: target.height).id("flight")
             .keyframes(x: flight.x, y: flight.y, scale: [1, 2, 1], duration: duration, curve: "linear")
             .margin(leading: target.x, top: target.y).accessibility(role: "none")
     }

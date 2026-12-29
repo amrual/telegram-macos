@@ -74,6 +74,7 @@ state session = [
     "paidMessageStarsPerItem": 0,
     "paidCommentParts": 1,
     "effectId": "",
+    "effectFrames": "",
     "effectOrigin": false,
     "sendMode": "normal",
     "slowModeLocked": false,
@@ -747,7 +748,7 @@ ScreenFill(fill: .card) {
             .animation(duration: 0.2, curve: "easeOut")
 
         if sessionEffectId() != "" {
-            MessageEffectPreview(key: "previewSender.effect:" + session.effectId, width: 16, height: 16)
+            MessageEffectPreview(key: session.effectFrames == "" ? "" : "frames:\(session.effectFrames):once", width: 16, height: 16)
                 .opacity(flyingEffect == session.effectId ? 0 : 1)
                 .frame(width: 16, height: 16)
                 .margin(trailing: mediaSendDialog == 1 ? 10 : 18, bottom: mediaSendDialog == 1 ? 35 : 15)

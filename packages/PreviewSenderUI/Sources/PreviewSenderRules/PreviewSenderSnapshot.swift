@@ -37,7 +37,7 @@ public struct PreviewSenderSnapshot: Encodable {
     public var isPreparing = false, canCancelRender = false, pendingRenderSend = false
     public var captionLength = 0, hasChanges = false, composerHeight = 40.0, hasEmojiPicker = false
     public var paidCommentParts = 1
-    public var peerTitle = "", paidMessageStarsPerItem = 0, effectOrigin = false, effectId = "", sendMode = "normal"
+    public var peerTitle = "", paidMessageStarsPerItem = 0, effectOrigin = false, effectId = "", effectFrames = "", sendMode = "normal"
     public var slowModeLocked = false, slowModeActive = false, isNormalState = false, isSelfChat = false, canScheduleWhenOnline = false, historyOrThread = false
     public var rows: [PreviewSenderRow] = [], empty = false
 

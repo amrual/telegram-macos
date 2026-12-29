@@ -203,6 +203,8 @@ test "the native effect receives the badge size from the composer" {
     expect(element("effectBadge").frame.width == 16 && element("effectBadge").frame.height == 16)
     set(session: ["ready": true, "rows": [], "effectId": "73", "composerHeight": 80])
     expect(element("effectBadge").frame.width == 16 && element("effectBadge").frame.height == 16)
+    set(session: ["ready": true, "rows": [], "effectId": "73", "effectFrames": "k73", "composerHeight": 80])
+    expect(element("effect-artwork").frame.width == 16 && element("effect-artwork").frame.height == 16)
     set(session: ["ready": true, "rows": [], "effectId": "", "composerHeight": 80])
     expect(!element("effectBadge").exists)
 }
