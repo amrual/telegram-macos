@@ -12,7 +12,6 @@ import QrStudioUI
 import FeatureScreensUI
 import LocalAgent
 import AIAssistantUI
-import InlineStickerLayer
 import ChatListUI
 import ChatModeTypes
 import ChatUI
