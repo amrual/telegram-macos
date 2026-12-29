@@ -186,12 +186,10 @@ component ViewerRow(row) {
                     if row.preview != nil { StoryViewerPreview(image: row.preview) }
                 }.frame(width: 30, height: 40).id("repost-" + row.id).pressScale(1.03).pressOpacity(1)
                     .onTap { ui.publish(["openRepost", row.id]) }.accessibility(l10n("VoiceOver.Common.Repost"))
-            } else if row.reaction != nil {
-                if row.reaction == "❤" {
-                    Icon("theme:Icon_StoryLike_Holder:red", size: 30)
-                } else {
-                    Media("storyViewers:reaction:\(row.id):\(row.reaction)").frame(width: 25, height: 25)
-                }
+            } else if row.reaction == "❤" {
+                Icon("theme:Icon_StoryLike_Holder:red", size: 30).id("heart-" + row.id)
+            } else if row.reactionFrames != nil {
+                Media("frames:\(row.reactionFrames):still").tint("accent").frame(width: 25, height: 25).accessibility(role: "none").id("reaction-" + row.id)
             }
         }.padding(h: 16).fillWidth().pixelCenter()
     }.frame(height: 52).fillWidth().id(row.id).pressOpacity(1)

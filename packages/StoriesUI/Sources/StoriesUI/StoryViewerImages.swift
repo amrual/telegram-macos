@@ -42,6 +42,7 @@ final class StoryViewerImages: LoomAppDataHost, LoomScreenLibrary {
     private let openProgress = MetaDisposable()
     private var opening: String?
     private var rows: [String: EngineStoryViewListContext.Item] = [:]
+    private var reactionFrames: [MessageReaction.Reaction: EmojiFrameRegistration] = [:]
     private var previewKeys: Set<String> = []
     private let peerId: EnginePeer.Id, story: EngineStoryItem, isChannel: Bool, lookup = MetaDisposable()
     private var lists: StoryViewerLists<EngineStoryViewListContext>, active: EngineStoryViewListContext?, lastPage: EngineStoryViewListContext.State?
@@ -176,7 +177,7 @@ final class StoryViewerImages: LoomAppDataHost, LoomScreenLibrary {
     private func records(_ items: [EngineStoryViewListContext.Item], menus: [EnginePeer.Id: Value]) -> [Value] {
         rows.removeAll(keepingCapacity: true)
         avatars.update(items.map { $0.peer._asPeer() })
-        var images: [String: LoomMediaImages.Item] = [:], records: [Value] = []
+        var images: [String: LoomMediaImages.Item] = [:], records: [Value] = [], kept: [MessageReaction.Reaction: EmojiFrameRegistration] = [:]
         for item in items {
             let peer = item.peer._asPeer(), peerId = String(peer.id.toInt64()), kind: String, suffix: String
             switch item {
@@ -194,6 +195,7 @@ final class StoryViewerImages: LoomAppDataHost, LoomScreenLibrary {
             let markSize = PremiumStatusControl.controlSize(peer, false, left: false)
             let ring = item.storyStats.map { "storyViewers:ring:\(id):\($0.totalCount):\($0.unseenCount):\($0.hasUnseenCloseFriends):\($0.hasLiveItems)" }
             let mark = markSize.map { "storyViewers:mark:\(id):\($0.width):\(peer.emojiStatus?.fileId ?? 0)" }
+            if let reaction = item.reaction, kept[reaction] == nil { kept[reaction] = reactionFrames[reaction] ?? frames(of: item) }
             let reaction: Value, builtinReaction: Bool
             switch item.reaction {
             case let .builtin(text): (reaction, builtinReaction) = (.string(text), true)
@@ -203,9 +205,10 @@ final class StoryViewerImages: LoomAppDataHost, LoomScreenLibrary {
             }
             records.append(["id": .string(id), "kind": .string(kind), "peerId": .string(peerId), "name": .string(peer.displayTitle), "shortName": .string(peer.compactDisplayTitle),
                             "timestamp": .integer(item.timestamp), "avatar": .string(LoomPeerAvatars.name(peer.id)), "ringImage": .optionalString(ring),
-                            "preview": .optionalString(images[id].map { _ in LoomMediaImages.name(id) }), "reaction": reaction, "builtinReaction": .bool(builtinReaction),
+                            "preview": .optionalString(images[id].map { _ in LoomMediaImages.name(id) }), "reaction": reaction, "reactionFrames": .optionalString(item.reaction.flatMap { kept[$0]?.key }), "builtinReaction": .bool(builtinReaction),
                             "premium": .bool(item.peer.isPremium), "mark": .optionalString(mark), "markWidth": .int(Int(markSize?.width ?? 0)), "menu": menus[peer.id] ?? .null])
         }
+        reactionFrames = kept
         let nextKeys = Set(images.keys)
         thumbnails.remove(Array(previewKeys.subtracting(nextKeys)))
         thumbnails.update(images)
@@ -232,29 +235,22 @@ final class StoryViewerImages: LoomAppDataHost, LoomScreenLibrary {
         switch parts[1] {
         case "mark":
             return LoomEmojiStatusLayer(peer: item.peer._asPeer(), account: context.account, context: context, isBig: false, selected: false)
-        case "reaction":
-            return StoryViewerArtwork { size, _ in self.reactionLayer(item, size: size) }
         default:
             return nil
         }
     }
 
-    private func reactionLayer(_ item: EngineStoryViewListContext.Item, size: CGSize) -> InlineStickerItemLayer? {
-        let layer: InlineStickerItemLayer
+    private func frames(of item: EngineStoryViewListContext.Item) -> EmojiFrameRegistration? {
         switch item.reaction {
         case let .custom(id):
-            let file: TelegramMediaFile?
-            if case let .view(view) = item { file = view.reactionFile } else { file = nil }
-            layer = InlineStickerItemLayer(account: context.account, inlinePacksContext: context.inlinePacksContext, emoji: .init(fileId: id, file: file, emoji: ""), size: size, playPolicy: .onceEnd)
+            if case let .view(view) = item { return EmojiFrames.register(fileId: id, file: view.reactionFile, context: context) }
+            return EmojiFrames.register(fileId: id, context: context)
         case .builtin:
-            guard let animation = context.reactions.available?.reactions.first(where: { $0.value == item.reaction }) else { return nil }
-            layer = InlineStickerItemLayer(account: context.account, file: animation.selectAnimation._parse(), size: size, playPolicy: .onceEnd)
+            return context.reactions.available?.reactions.first(where: { $0.value == item.reaction }).flatMap { EmojiFrames.register(file: $0.selectAnimation._parse(), context: context) }
         case .stars:
-            layer = InlineStickerItemLayer(account: context.account, file: storiesBundleStickerFile("star_currency_new"), size: size)
+            return EmojiFrames.register(file: storiesBundleStickerFile("star_currency_new"), context: context)
         case nil:
             return nil
         }
-        layer.isPlayable = false
-        return layer
     }
 }
