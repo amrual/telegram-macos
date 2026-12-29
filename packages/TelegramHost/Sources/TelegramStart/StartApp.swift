@@ -71,6 +71,7 @@ final class StartApp {
         PasscodeCredentialHooks.install(.database(rootPath: { folder.url.path }, encryption: { folder.key }))
         StartTheme.install(isDark: isDark)
         LottieRemoteHooks.install(log: warn)
+        EngineFrames.install()
         StartStore.install()
         AppHooks.installPeerBadges(beside: .init(claims: LocalAnimationLayers.claims, make: { [shared] element, _ in
             LocalAnimationLayers.make(element, menuIcons: StartTheme.menuIcons, playsOnHover: { !shared.isLite(.menu_animations) })
