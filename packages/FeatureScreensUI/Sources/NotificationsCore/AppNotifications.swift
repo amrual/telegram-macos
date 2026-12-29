@@ -4,6 +4,11 @@ import PlatformServices
 import SwiftSignalKit
 import TelegramCore
 
+public enum NotificationReadHooks {
+    public static var message: (TelegramEngine, EngineMessage.Id) -> Signal<(EngineMessage, Bool)?, NoError> = { _, _ in .single(nil) }
+    public static var counts: (TelegramEngine) -> Signal<Void, NoError> = { _ in .complete() }
+}
+
 public struct NotificationHost {
     let account: (AccountRecordId) -> Account?, isKeyWindow: (AccountRecordId?) -> Bool?
     let requestsAttention: () -> Bool, open: ([String: Any]) -> Void
@@ -32,9 +37,7 @@ public final class AppNotifications: PlatformNotificationsDelegate {
         Platform.current.notifications.setCategories([PlatformNotificationCategory(identifier: "reply", reply: reply)])
     }
 
-    public func deliver(_ notification: PlatformNotificationRequest) {
-        whenAuthorized { [weak self] in self?.post(notification) }
-    }
+    public func deliver(_ notification: PlatformNotificationRequest) { whenAuthorized { [weak self] in self?.post(notification) } }
 
     public func whenAuthorized(_ deliver: @escaping () -> Void) {
         Platform.current.notifications.authorizationStatus { [weak self, locks = DeliveredNotifications.locks] status in
@@ -75,24 +78,20 @@ public final class AppNotifications: PlatformNotificationsDelegate {
         case let .replied(text):
             guard !host.isLocked() else { return host.whenUnlocked {} }
             reply(text, to: userInfo)
-        case .dismissedWithButton:
-            if !host.isLocked() { markAsRead(userInfo) }
+        case .dismissedWithButton: if !host.isLocked() { markAsRead(userInfo) }
         }
     }
 
     private func markAsRead(_ userInfo: [String: Any]) {
         guard case let .message(accountId, id, _, _)? = NotificationOpening(userInfo), let account = host.account(accountId) else { return }
-        let messages = TelegramEngine(account: account).messages
-        _ = (account.postbox.transaction { transaction -> (EngineMessage.Index, [NotificationRead])? in
-            guard let message = transaction.getMessage(id) else { return nil }
-            let newest = message.threadId.flatMap { transaction.getMessageHistoryThreadTopMessage(peerId: id.peerId, threadId: $0, namespaces: [id.namespace]) }
-            return (message.index, notificationReads(EngineMessage(message), isNewestInTopic: newest == message.index))
-        } |> deliverOnMainQueue).start(next: { found in
+        let engine = TelegramEngine(account: account)
+        let actions = NotificationReadHooks.message(engine, id) |> map { $0.map { ($0.0.index, notificationReads($0.0, isNewestInTopic: $0.1)) } }
+        _ = (actions |> deliverOnMainQueue).start(next: { found in
             guard let (index, reads) = found else { return }
             for read in reads {
                 switch read {
-                case .chat: _ = messages.applyMaxReadIndexInteractively(index: index).start()
-                case let .wholeTopic(threadId): _ = messages.markForumThreadAsRead(peerId: id.peerId, threadId: threadId).start()
+                case .chat: _ = engine.messages.applyMaxReadIndexInteractively(index: index).start()
+                case let .wholeTopic(threadId): _ = engine.messages.markForumThreadAsRead(peerId: id.peerId, threadId: threadId).start()
                 case let .topic(threadId):
                     let topic = ChatReplyThreadMessage(peerId: id.peerId, threadId: threadId, channelMessageId: nil, isChannelPost: false, isForumPost: true, isMonoforumPost: false, maxMessage: nil, maxReadIncomingMessageId: nil, maxReadOutgoingMessageId: nil, unreadCount: 0, initialFilledHoles: IndexSet(), initialAnchor: .automatic, isNotAvailable: false)
                     ReplyThreadHistoryContext(account: account, peerId: id.peerId, data: topic).applyMaxReadIndex(messageIndex: index)
@@ -103,9 +102,7 @@ public final class AppNotifications: PlatformNotificationsDelegate {
         })
     }
 
-    private func requestAttention() {
-        if host.requestsAttention() { Platform.current.application.requestUserAttention(.informational) }
-    }
+    private func requestAttention() { if host.requestsAttention() { Platform.current.application.requestUserAttention(.informational) } }
 
     private func reply(_ text: String, to userInfo: [String: Any]) {
         guard case let .message(accountId, messageId, source, _)? = NotificationOpening(userInfo) else { return host.open(userInfo) }
@@ -120,10 +117,7 @@ public final class AppNotifications: PlatformNotificationsDelegate {
             }).start()
             host.sent(peerId, text)
         }
-        if let rewritten = host.rewrite(peerId, text) {
-            _ = (rewritten |> take(1) |> deliverOnMainQueue).start(next: send)
-        } else {
-            send(text)
-        }
+        guard let rewritten = host.rewrite(peerId, text) else { return send(text) }
+        _ = (rewritten |> take(1) |> deliverOnMainQueue).start(next: send)
     }
 }
