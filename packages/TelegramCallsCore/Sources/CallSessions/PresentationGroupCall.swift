@@ -876,7 +876,7 @@ open class GroupCallSession {
     private typealias MyPeer = (EngineRawPeer, EnginePeerCachedInfoItem<String?>)
     private func myPeerSignal(myPeerId: EnginePeer.Id) -> Signal<MyPeer?, NoError> {
         let engine = self.engine
-        return engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: myPeerId), TelegramEngine.EngineData.Item.Peer.About(id: myPeerId))
+        return engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: myPeerId), TelegramEngine.EngineData.Item.Peer.AboutText(id: myPeerId))
         |> map { peer, about -> MyPeer? in
             peer.map { ($0._asPeer(), about) }
         }
@@ -929,7 +929,7 @@ open class GroupCallSession {
     private func switchToTemporaryParticipantsContext(sourceContext: GroupCallParticipantsContext?, oldMyPeerId: EnginePeer.Id) {
         let myPeerId = self.joinAsPeerId
         let (account, engine) = (self.account, self.engine)
-        let myPeer = engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: myPeerId), TelegramEngine.EngineData.Item.Peer.About(id: myPeerId)) |> map { peer, about -> MyPeer? in
+        let myPeer = engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: myPeerId), TelegramEngine.EngineData.Item.Peer.AboutText(id: myPeerId)) |> map { peer, about -> MyPeer? in
             peer.map { ($0._asPeer(), about) }
         }
         let adminIds = self.callAdminIdsSignal(rawPeerId: self.peerId, permissionPeerId: self.peerId ?? self.streamPeerId)
