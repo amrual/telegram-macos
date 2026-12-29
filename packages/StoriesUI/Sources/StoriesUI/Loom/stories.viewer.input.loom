@@ -377,11 +377,17 @@ func storyInputLikeAnimated(b) = b.kind == "reply" ? b.reply.like.reactionAnimat
 
 func storyInputLikeEntrance(r, animated) = !animated ? "" : r.appear ? "grow@0.1/0.2/easeInOut" : "softGrow@0.1/0.35"
 
+func storyInputReactionSource(r) = "frames:\(r.frames):" + (r.appear ? "once:end=last" : "still")
+
 component StoryInputLikeReaction(reaction, animated, leaving, id) {
     ZStack {
         for r in slice(leaving + (reaction == nil ? [] : [reaction]), 0, 4) key r.key {
             ZStack {
-                Media(r.media).frame(width: 50, height: 50).accessibility(role: "none")
+                if r.heart {
+                    Icon("theme:Icon_StoryLike_Holder:red", size: 30).id(id + ".heart." + r.key)
+                } else if r.frames != "" {
+                    Media(storyInputReactionSource(r)).tint("accent").frame(width: 25, height: 25).accessibility(role: "none").id(id + ".frames." + r.key)
+                }
             }
                 .frame(width: 50, height: 50)
                 .opacity(r.exit == nil ? 1 : 0)
