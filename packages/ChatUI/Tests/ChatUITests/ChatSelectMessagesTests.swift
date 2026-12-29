@@ -5,7 +5,7 @@ import Foundation
 import XCTest
 import Postbox
 import TelegramCore
-import InlineStickerLayer
+import InlineText
 import InputView
 import TelegramUtils
 @testable import ChatUI
