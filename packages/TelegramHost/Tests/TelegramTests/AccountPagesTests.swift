@@ -446,6 +446,22 @@ final class AccountPagesTests: AccountPageTestCase {
         XCTAssertEqual([contacts, shell.chatPage].map { Self.shown[ObjectIdentifier($0)] }, [0, 1])
     }
 
+    func testARowIsSelectedBeforeTheChatOpens() throws {
+        let context = try context, pages = context.bindings.rootNavigation()
+        let rows = try XCTUnwrap(MainShellCore<StartContext>.owner(of: context.bindings.mainController())?.chatList.loomRows)
+        pages.gotoEmpty(false)
+        defer { pages.gotoEmpty(false) }
+        for peer in [Self.group, Self.bob] {
+            let prefix = "cp" + text(peer) + "."
+            XCTAssertTrue(Self.wait { !pages.isLocked && rows.entries.keys.contains { $0.hasPrefix(prefix) } })
+            let key = try XCTUnwrap(rows.entries.keys.first { $0.hasPrefix(prefix) })
+            rows.onOpen?(key)
+            XCTAssertEqual(rows.selectedKey, key)
+            XCTAssertNotEqual(context.globalLocationId?.peerId, peer)
+            XCTAssertTrue(Self.wait { context.globalLocationId?.peerId == peer })
+        }
+    }
+
     func testAFolderKeyShowsTheFolderInAWindowOfOneColumnAndKeepsTheChatBesideTheListOfTwo() throws {
         let context = try context, window = Self.start.window, list = try XCTUnwrap(MainShellCore<StartContext>.owner(of: context.bindings.mainController())).chatList
         defer { window.setFrame(CGRect(origin: .zero, size: TelegramStart.size), display: true) }
