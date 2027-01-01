@@ -904,7 +904,7 @@ open class LoomScreenController: LoomScreenHost, TrailingOverlayAdaptable {
         return slots
     }
     static let pagesOnLoomView: Set<String> = [
-        "alerts.lockdown_confirm", "audio.playerbar", "call.peer", "calls.navigationbar",
+        "alerts.lockdown_confirm", "call.peer", "calls.navigationbar",
         "channel.eventlog", "chat.dice.stake", "chat.inputcontext", "chat.media.preview",
         "chat.screen", "chat.settings.preview", "chat.wallet.transfer.presentation",
         "chatlist.list", "chatlist.search", "compose.createbot", "entertainment.emojies",
