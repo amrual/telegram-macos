@@ -27,7 +27,7 @@ public final class PendingChatRemovals {
 
     private var pending: Pending?
     private var timer: SwiftSignalKit.Timer?
-    private var hidden: Set<EnginePeer.Id> = [] { didSet { hiddenValue.set(hidden) } }
+    public private(set) var hidden: Set<EnginePeer.Id> = [] { didSet { hiddenValue.set(hidden) } }
     private let hiddenValue = ValuePromise<Set<EnginePeer.Id>>([], ignoreRepeated: true)
     private let toastValue = ValuePromise<PendingChatRemovalToast?>(nil, ignoreRepeated: true)
 

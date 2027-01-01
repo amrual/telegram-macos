@@ -193,6 +193,10 @@ open class ChatRecordingState : ValueEquatable {
         return nil
     }
 
+    public static func forget(in chat: ChatLocation, context: any AccountContextProtocol) {
+        _ = context.engine.resources.removeCachedResources(ids: places(in: chat, context.engine.resources) + [list(of: chat)], force: true).start()
+    }
+
     public final func restore() { restoration?(); restoration = nil }
     public func start() {}
     public func stop() {}

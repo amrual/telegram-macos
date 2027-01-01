@@ -1,5 +1,5 @@
 import TelegramCore; import InputDataUI
-import SwiftSignalKit
+import SwiftSignalKit; import ChatHistoryModel; import MediaRecorder
 import HiddenChats
 
 enum ChatTask: Hashable {
@@ -37,7 +37,14 @@ extension ChatController {
         self.urlPreviewQueryState?.1.dispose()
         if !chatInteraction.isProfileTab { context.addRecentlyUsedPeer(peerId: chatInteraction.peerId) }
         context.account.viewTracker.endMessageCounterContext(context: ObjectIdentifier(self).hashValue)
-        chatInteraction.presentation.recordingState?.cancel()
+        let removals = PendingChatRemovals.get(context), recording = chatInteraction.presentation.recordingState, peerId = chatInteraction.peerId
+        if let recording, chatInteraction.storesDraft, removals.hidden.contains(peerId) {
+            let kept = recording.keep(in: chatLocation, context: context)
+            _ = (removals.committed.signal() |> filter { $0 == peerId } |> take(1)).start(next: { [context, chatLocation] _ in
+                _ = kept.wait(timeout: .now() + 1); ChatRecordingState.forget(in: chatLocation, context: context)
+            })
+            kept.notify(queue: .main, execute: recording.cancel)
+        } else { recording?.cancel() }
         localVoiceTranscriptionRequests.values.forEach { $0.dispose() }
         presentationDisposable.dispose()
         tasks.dispose()

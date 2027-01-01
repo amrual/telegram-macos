@@ -155,6 +155,14 @@ final class DraftTests: XCTestCase {
             }
             return ranges
         }
+        XCTAssertTrue(start.open("chat.screen", state: ["peerId": .int(Int(context.peerId.toInt64()))]))
+        XCTAssertTrue(wait { ChatController<StartContext>.binding(start.app?.main?.pages.controller).map { $0.chatLocation.peerId == context.peerId && $0.isLoaded() } == true })
+        ChatController<StartContext>.binding(start.app?.main?.pages.controller)?.chatInteraction.update { $0.withRecordingState(record()) }
+        PendingChatRemovals.get(context).schedule(peerId: context.peerId, text: "") { .complete() }
+        start.app?.main?.pages.back()
+        XCTAssertTrue(wait { ChatRecordingState.kept(in: .peer(context.peerId), context: context) != nil }, "Undo of the deletion finds the recording")
+        PendingChatRemovals.commitAll()
+        XCTAssertTrue(wait { ChatRecordingState.kept(in: .peer(context.peerId), context: context) == nil }, "a deleted chat leaves no recording")
         for recording in [record(), film()] {
             XCTAssertEqual(recording.keep(in: secret, context: context).wait(timeout: .now() + 10), .success)
             XCTAssertNil(ChatRecordingState.kept(in: secret, context: context))
